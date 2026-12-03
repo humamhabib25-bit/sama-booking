@@ -14,7 +14,7 @@ const ERR = {
   DATE_TOO_FAR: "هذا اليوم بعده ما مفتوح للحجز.",
   DOCTOR_OFF: "الطبيب ما يداوم بهذا اليوم، اختار يوم ثاني.",
   TODAY_CLOSED: "انتهى دوام اليوم، اختار يوم ثاني.",
-  BAD_PHONE: "رقم الموبايل لازم يكون عراقي ويبدي بـ 07 (11 رقم).",
+  BAD_PHONE: "رقم الموبايل لازم يكون عراقي ويبدي بـ 07 (11 رقم)، أو خليه فارغ.",
   BAD_NAME: "اكتب الاسم الثلاثي للمراجع.",
   BAD_AGE: "العمر مو صحيح.",
   FULL: "الحجوزات لهذا الطبيب بهذا اليوم اكتملت، اختار يوم ثاني.",
@@ -156,10 +156,10 @@ $("#bookForm").addEventListener("submit", async e => {
   const name = $("#fName").value.trim(), phone = $("#fPhone").value.trim();
   const age = $("#fAge").value.trim() ? +$("#fAge").value.replace(/[^\d]/g, "") : null;
   if (name.split(/\s+/).length < 2) return msg(m, ERR.BAD_NAME);
-  if (!/^(\+?964|0)?7\d{9}$/.test(phone.replace(/[\s-]/g, ""))) return msg(m, ERR.BAD_PHONE);
+  if (phone && !/^(\+?964|0)?7\d{9}$/.test(phone.replace(/[\s-]/g, ""))) return msg(m, ERR.BAD_PHONE);
   btn.disabled = true; btn.textContent = "جاري التثبيت…";
   try {
-    const { data, error } = await sb.rpc("book_appointment", { p_doctor: S.sel.doc, p_date: S.sel.date, p_name: name, p_phone: phone, p_age: age, p_notes: $("#fNotes").value.trim() || null, p_reserved: bookStaffMode && $("#fResv").checked });
+    const { data, error } = await sb.rpc("book_appointment", { p_doctor: S.sel.doc, p_date: S.sel.date, p_name: name, p_phone: phone || null, p_age: age, p_notes: $("#fNotes").value.trim() || null, p_reserved: bookStaffMode && $("#fResv").checked });
     if (error) throw error;
     closeModal($("#bookModal"));
     $("#bookForm").reset();
@@ -326,7 +326,7 @@ function tabBookings() {
   };
   function draw(fresh = new Set()) {
     const fd = +$("#bDoc").value || null, fs = $("#bSt").value, q = $("#bQ").value.trim();
-    let list = rows.filter(r => (!fd || r.doctor_id === fd) && (!fs || (fs === "active" ? r.status !== "cancelled" : r.status === fs)) && (!q || r.patient_name.includes(q) || r.phone.includes(q) || String(r.serial) === q));
+    let list = rows.filter(r => (!fd || r.doctor_id === fd) && (!fs || (fs === "active" ? r.status !== "cancelled" : r.status === fs)) && (!q || r.patient_name.includes(q) || (r.phone || "").includes(q) || String(r.serial) === q));
     const act = rows.filter(r => r.status !== "cancelled" && (!fd || r.doctor_id === fd));
     $("#bStats").innerHTML = `<div class="stat"><b>${act.length}</b><span>حجز فعّال</span></div><div class="stat g"><b>${act.filter(r => r.status === "arrived" || r.status === "done").length}</b><span>حضروا</span></div><div class="stat"><b>${act.filter(r => r.status === "done").length}</b><span>تمت المعاينة</span></div><div class="stat"><b>${rows.filter(r => r.status === "cancelled").length}</b><span>ملغي</span></div>`;
     if (!myDocs.length) return;
@@ -338,7 +338,7 @@ function tabBookings() {
       return `<div class="docgroup"><h4>${esc(d?.name || "طبيب")} <span class="pill">${rs.filter(r => r.status !== "cancelled").length}</span></h4>${rhtml}
       <div class="scroll"><table class="stack"><thead><tr><th>الرقم</th><th>الاسم</th><th>الموبايل</th><th>العمر</th><th>ملاحظة</th><th>وقت الحجز</th><th>الحالة</th></tr></thead><tbody>
       ${rs.map(r => `<tr class="${fresh.has(r.id) ? "new" : ""}"><td class="num" data-l="الرقم">${r.serial}</td><td data-l="الاسم">${esc(r.patient_name)}</td>
-      <td data-l="الموبايل"><a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a> · <a href="https://wa.me/964${esc(r.phone.slice(1))}" target="_blank" rel="noopener">واتساب</a></td>
+      <td data-l="الموبايل">${r.phone ? `<a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a> · <a href="https://wa.me/964${esc(r.phone.slice(1))}" target="_blank" rel="noopener">واتساب</a>` : '<span class="muted">—</span>'}</td>
       <td data-l="العمر">${r.age ?? ""}</td><td data-l="ملاحظة">${esc(r.notes || "")}</td>
       <td data-l="وقت الحجز">${new Date(r.created_at).toLocaleTimeString("ar-IQ-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</td>
       <td data-l="الحالة"><select class="st" data-st="${r.id}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${r.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></td></tr>`).join("")}

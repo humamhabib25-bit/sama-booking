@@ -17,7 +17,7 @@
 <meta property="og:locale" content="ar_IQ">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -62,7 +62,7 @@
       <label for="fName">الاسم الثلاثي للمراجع</label>
       <input id="fName" autocomplete="name" maxlength="80" required>
       <div class="row2">
-        <div><label for="fPhone">رقم الموبايل</label><input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXXX" maxlength="16" required dir="ltr"></div>
+        <div><label for="fPhone">رقم الموبايل <span class="opt">(اختياري)</span></label><input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXXX" maxlength="16" dir="ltr"></div>
         <div><label for="fAge">العمر <span class="opt">(اختياري)</span></label><input id="fAge" inputmode="numeric" maxlength="3"></div>
       </div>
       <label for="fNotes">ملاحظة <span class="opt">(اختياري)</span></label>
@@ -87,7 +87,7 @@
       <button class="btn ghost" id="shareT">مشاركة</button>
       <button class="btn ghost" data-close>حجز جديد</button>
     </div>
-    <p class="muted">احتفظ بالوصل. إذا ضاع، احجز بنفس رقم الموبايل ونفس الطبيب واليوم ويطلعلك نفس الرقم.</p>
+    <p class="muted">احتفظ بالوصل. إذا ضاع، احجز مرة ثانية بنفس الاسم (ونفس رقم الموبايل إذا كتبته) لنفس الطبيب واليوم، ويطلعلك نفس الرقم.</p>
   </div>
 </div>
 
@@ -135,7 +135,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="config.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
