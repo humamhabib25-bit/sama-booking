@@ -39,7 +39,7 @@ a{color:var(--blue2)}
 .btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffd60a;outline-offset:2px}
 
 /* doctors */
-.docs{margin-top:-46px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;padding-bottom:40px}
+.docs{position:relative;z-index:1;margin-top:-46px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;padding-bottom:40px}
 .doc{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:10px}
 .arch{aspect-ratio:4/4.4;border-radius:999px 999px 22px 22px;overflow:hidden;background:var(--bg);border:5px solid #fff;outline:2px solid var(--line);position:relative}
 .arch img{width:100%;height:100%;object-fit:cover;object-position:center 15%;display:block}
