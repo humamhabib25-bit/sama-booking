@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حجز مجمع سما الدير التخصصي</title>
+<meta name="description" content="احجز موعدك مع أطباء مجمع سما الدير التخصصي - الدير، البصرة">
+<meta name="theme-color" content="#0d47a1">
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <img src="img/logo.png" alt="شعار المجمع">
+    <div><h1>مجمع سما الدير التخصصي</h1><small>قضاء الدير - شارع المستشفى · 07770021007</small></div>
+    <a class="staffbtn" id="staffLink" href="#staff">دخول الموظفين</a>
+  </div>
+</header>
+
+<!-- ================= PUBLIC ================= -->
+<main id="publicView">
+  <section class="hero">
+    <div class="wrap">
+      <div id="notice" class="notice hidden"></div>
+      <h2>احجز موعدك من بيتك</h2>
+      <p>اختار الطبيب واليوم، وخذ رقم حجزك فوراً. احتفظ بالوصل وراويه للاستقبال وقت تجي.</p>
+      <button class="btn light" id="openBook">احجز موعد</button>
+    </div>
+  </section>
+  <section class="wrap">
+    <div class="docs" id="docs"><div class="doc empty" id="docsLoading">جاري تحميل الأطباء…</div></div>
+  </section>
+</main>
+
+<!-- booking modal -->
+<div class="modal hidden" id="bookModal" role="dialog" aria-modal="true" aria-labelledby="bookTitle">
+  <div class="sheet">
+    <button class="x" data-close aria-label="إغلاق">×</button>
+    <h3 id="bookTitle">حجز موعد</h3>
+    <form id="bookForm" novalidate>
+      <div class="row2">
+        <div><label for="fDept">القسم</label><select id="fDept"></select></div>
+        <div><label for="fDoc">الطبيب</label><select id="fDoc"></select></div>
+      </div>
+      <div class="chosen hidden" id="chosen"></div>
+      <label>يوم الحجز</label>
+      <div class="days" id="days"></div>
+      <div class="muted" id="dayNote"></div>
+      <label for="fName">الاسم الثلاثي للمراجع</label>
+      <input id="fName" autocomplete="name" maxlength="80" required>
+      <div class="row2">
+        <div><label for="fPhone">رقم الموبايل</label><input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXXX" maxlength="16" required dir="ltr"></div>
+        <div><label for="fAge">العمر <span class="opt">(اختياري)</span></label><input id="fAge" inputmode="numeric" maxlength="3"></div>
+      </div>
+      <label for="fNotes">ملاحظة <span class="opt">(اختياري)</span></label>
+      <textarea id="fNotes" maxlength="300" placeholder="مثلاً: مراجعة، أو أول زيارة"></textarea>
+      <div id="bookMsg"></div>
+      <button class="btn green" style="width:100%;margin-top:14px" id="bookBtn" type="submit">ثبّت الحجز</button>
+    </form>
+  </div>
+</div>
+
+<!-- ticket modal -->
+<div class="modal hidden" id="ticketModal" role="dialog" aria-modal="true" aria-labelledby="tTitle">
+  <div class="sheet">
+    <button class="x" data-close aria-label="إغلاق">×</button>
+    <h3 id="tTitle">تم الحجز ✓</h3>
+    <div id="tMsg"></div>
+    <canvas id="ticket" width="1080" height="1350" class="ticketprev" aria-label="وصل الحجز"></canvas>
+    <div class="actions">
+      <button class="btn green" id="savePng">حفظ كصورة</button>
+      <button class="btn blue" id="savePdf">حفظ PDF</button>
+      <button class="btn ghost" id="shareT">مشاركة</button>
+      <button class="btn ghost" data-close>حجز جديد</button>
+    </div>
+    <p class="muted">احتفظ بالوصل. إذا ضاع، احجز بنفس رقم الموبايل ونفس الطبيب واليوم ويطلعلك نفس الرقم.</p>
+  </div>
+</div>
+
+<!-- ================= STAFF ================= -->
+<main id="staffView" class="hidden">
+  <div class="wrap panel">
+    <div id="loginBox" class="card login hidden">
+      <h3>دخول الموظفين</h3>
+      <form id="loginForm">
+        <label for="lUser">اسم المستخدم</label><input id="lUser" autocomplete="username" dir="ltr" required>
+        <label for="lPass">كلمة السر</label><input id="lPass" type="password" autocomplete="current-password" dir="ltr" required>
+        <div id="loginMsg"></div>
+        <button class="btn blue" style="width:100%;margin-top:14px" type="submit">دخول</button>
+      </form>
+      <p class="muted"><a href="#">رجوع لصفحة الحجز</a></p>
+    </div>
+
+    <div id="setupBox" class="card login hidden">
+      <h3>تهيئة أول حساب إدارة</h3>
+      <p class="muted">هاي الخطوة تصير مرة وحدة بس.</p>
+      <form id="setupForm">
+        <label for="sCode">رمز التهيئة</label><input id="sCode" dir="ltr" required>
+        <label for="sName">الاسم</label><input id="sName" required>
+        <label for="sUser">اسم المستخدم <span class="opt">(إنگليزي صغير، أرقام، نقطة أو _)</span></label><input id="sUser" dir="ltr" required>
+        <label for="sPass">كلمة السر <span class="opt">(8 أحرف أو أكثر)</span></label><input id="sPass" type="password" autocomplete="new-password" dir="ltr" required>
+        <div id="setupMsg"></div>
+        <button class="btn green" style="width:100%;margin-top:14px" type="submit">إنشاء الحساب</button>
+      </form>
+    </div>
+
+    <div id="dash" class="hidden">
+      <div class="bar noprint" style="align-items:center">
+        <div><b id="whoName"></b> <span class="muted" id="whoRole"></span></div>
+        <div style="flex:0 0 auto;display:flex;gap:8px"><a class="btn ghost small" href="#">صفحة الحجز</a><button class="btn ghost small" id="logout">خروج</button></div>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <div id="tabBody"></div>
+    </div>
+  </div>
+</main>
+
+<div class="modal hidden" id="editModal" role="dialog" aria-modal="true">
+  <div class="sheet"><button class="x" data-close aria-label="إغلاق">×</button><div id="editBody"></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
