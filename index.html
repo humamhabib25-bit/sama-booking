@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>حجز مجمع سما الدير التخصصي</title>
 <meta name="description" content="احجز موعدك مع أطباء مجمع سما الدير التخصصي - الدير، البصرة">
 <meta name="theme-color" content="#0d47a1">
@@ -15,7 +15,7 @@
   <div class="wrap">
     <img src="img/logo.png" alt="شعار المجمع">
     <div><h1>مجمع سما الدير التخصصي</h1><small>قضاء الدير - شارع المستشفى · 07770021007</small></div>
-    <a class="staffbtn" id="staffLink" href="#staff">دخول الموظفين</a>
+    <a class="staffbtn" id="staffLink" href="#staff">الموظفين</a>
   </div>
 </header>
 
@@ -32,6 +32,7 @@
   <section class="wrap">
     <div class="docs" id="docs"><div class="doc empty" id="docsLoading">جاري تحميل الأطباء…</div></div>
   </section>
+  <div class="mbar" id="mbar"><button class="btn green" id="openBook2">احجز موعد</button></div>
 </main>
 
 <!-- booking modal -->
@@ -56,6 +57,7 @@
       </div>
       <label for="fNotes">ملاحظة <span class="opt">(اختياري)</span></label>
       <textarea id="fNotes" maxlength="300" placeholder="مثلاً: مراجعة، أو أول زيارة"></textarea>
+      <label class="chk hidden" id="resvWrap"><input type="checkbox" id="fResv"> <span>أعطيه رقم من الأرقام المحجوزة للاستقبال (<span id="resvN">من 1 إلى 3</span>)</span></label>
       <div id="bookMsg"></div>
       <button class="btn green" style="width:100%;margin-top:14px" id="bookBtn" type="submit">ثبّت الحجز</button>
     </form>

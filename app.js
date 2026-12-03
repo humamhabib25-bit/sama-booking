@@ -17,7 +17,9 @@ const ERR = {
   BAD_PHONE: "رقم الموبايل لازم يكون عراقي ويبدي بـ 07 (11 رقم).",
   BAD_NAME: "اكتب الاسم الثلاثي للمراجع.",
   BAD_AGE: "العمر مو صحيح.",
-  FULL: "الحجوزات لهذا الطبيب بهذا اليوم اكتملت، اختار يوم ثاني."
+  FULL: "الحجوزات لهذا الطبيب بهذا اليوم اكتملت، اختار يوم ثاني.",
+  RESERVED_FULL: "الأرقام المحجوزة للاستقبال كلها مستخدمة لهذا اليوم.",
+  FORBIDDEN: "ماعندك صلاحية على هذا الطبيب."
 };
 const errText = e => { const m = String(e?.message || e || ""); for (const k in ERR) if (m.includes(k)) return ERR[k]; return "صار خلل بالاتصال، حاول مرة ثانية."; };
 const msg = (el, text, kind = "err") => { el.innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ""; };
@@ -71,6 +73,7 @@ function renderPublic() {
 }
 $("#docs").addEventListener("click", e => { const b = e.target.closest("[data-book]"); if (b) openBook(+b.dataset.book); });
 $("#openBook").addEventListener("click", () => openBook());
+$("#openBook2").addEventListener("click", () => openBook());
 
 function fillDeptSelect(staffOnly) {
   const docs = availableDocs(staffOnly);
@@ -112,7 +115,7 @@ function renderDays() {
   let html = "", first = null;
   for (let i = 0; i <= n; i++) {
     const ds = addDays(S.today, i), dow = pd(ds).getDay();
-    const off = (d && !d.work_days.includes(dow)) || (i === 0 && todayClosed());
+    const off = (d && !d.work_days.includes(dow)) || (i === 0 && todayClosed() && !bookStaffMode);
     if (!off && !first) first = ds;
     const label = i === 0 ? "اليوم" : i === 1 ? "باچر" : DAYN[dow];
     html += `<button type="button" class="day" data-day="${ds}" ${off ? "disabled" : ""}><b>${label}</b><span>${i < 2 ? DAYN[dow] + " " : ""}${pd(ds).getDate()}/${pd(ds).getMonth() + 1}</span></button>`;
@@ -133,6 +136,10 @@ function openBook(docId, staffMode = false) {
   bookStaffMode = staffMode;
   S.sel = { doc: docId || null, date: null };
   $("#bookTitle").textContent = staffMode ? "إضافة حجز (من الاستقبال)" : "حجز موعد";
+  const rs = S.settings.reserved_slots ?? 3;
+  $("#resvWrap").classList.toggle("hidden", !staffMode || rs < 1);
+  $("#resvN").textContent = rs > 1 ? `من 1 إلى ${rs}` : "رقم 1";
+  $("#fResv").checked = false;
   fillDeptSelect(staffMode);
   const d = docById(docId); $("#fDept").value = d ? d.department_id : "";
   fillDocSelect();
@@ -152,7 +159,7 @@ $("#bookForm").addEventListener("submit", async e => {
   if (!/^(\+?964|0)?7\d{9}$/.test(phone.replace(/[\s-]/g, ""))) return msg(m, ERR.BAD_PHONE);
   btn.disabled = true; btn.textContent = "جاري التثبيت…";
   try {
-    const { data, error } = await sb.rpc("book_appointment", { p_doctor: S.sel.doc, p_date: S.sel.date, p_name: name, p_phone: phone, p_age: age, p_notes: $("#fNotes").value.trim() || null });
+    const { data, error } = await sb.rpc("book_appointment", { p_doctor: S.sel.doc, p_date: S.sel.date, p_name: name, p_phone: phone, p_age: age, p_notes: $("#fNotes").value.trim() || null, p_reserved: bookStaffMode && $("#fResv").checked });
     if (error) throw error;
     closeModal($("#bookModal"));
     $("#bookForm").reset();
@@ -326,10 +333,12 @@ function tabBookings() {
     const groups = [...new Set(list.map(r => r.doctor_id))];
     $("#bList").innerHTML = groups.length ? groups.map(id => {
       const d = docById(id), rs = list.filter(r => r.doctor_id === id);
-      return `<div class="docgroup"><h4>${esc(d?.name || "طبيب")} <span class="pill">${rs.filter(r => r.status !== "cancelled").length}</span></h4>
+      const rsv = S.settings.reserved_slots ?? 3, used = new Set(rows.filter(r => r.doctor_id === id && r.status !== "cancelled").map(r => r.serial));
+      const rhtml = rsv > 0 ? `<div class="resv">أرقام الاستقبال: ${Array.from({ length: rsv }, (_, i) => `<b class="${used.has(i + 1) ? "used" : ""}">${i + 1}</b>`).join("")}</div>` : "";
+      return `<div class="docgroup"><h4>${esc(d?.name || "طبيب")} <span class="pill">${rs.filter(r => r.status !== "cancelled").length}</span></h4>${rhtml}
       <div class="scroll"><table class="stack"><thead><tr><th>الرقم</th><th>الاسم</th><th>الموبايل</th><th>العمر</th><th>ملاحظة</th><th>وقت الحجز</th><th>الحالة</th></tr></thead><tbody>
       ${rs.map(r => `<tr class="${fresh.has(r.id) ? "new" : ""}"><td class="num" data-l="الرقم">${r.serial}</td><td data-l="الاسم">${esc(r.patient_name)}</td>
-      <td data-l="الموبايل" dir="ltr" style="text-align:end"><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a> · <a href="https://wa.me/964${esc(r.phone.slice(1))}" target="_blank" rel="noopener">واتساب</a></td>
+      <td data-l="الموبايل"><a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a> · <a href="https://wa.me/964${esc(r.phone.slice(1))}" target="_blank" rel="noopener">واتساب</a></td>
       <td data-l="العمر">${r.age ?? ""}</td><td data-l="ملاحظة">${esc(r.notes || "")}</td>
       <td data-l="وقت الحجز">${new Date(r.created_at).toLocaleTimeString("ar-IQ-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</td>
       <td data-l="الحالة"><select class="st" data-st="${r.id}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${r.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></td></tr>`).join("")}
@@ -494,7 +503,9 @@ function tabSettings() {
   const s = S.settings;
   $("#tabBody").innerHTML = `<div class="card"><h3>إعدادات الحجز</h3><form id="cfForm">
     <label>الحجز الإلكتروني</label><select name="open"><option value="1" ${s.booking_open ? "selected" : ""}>مفتوح</option><option value="0" ${!s.booking_open ? "selected" : ""}>متوقف</option></select>
-    <label>كم يوم قدّام يگدر الشخص يحجز</label><input name="days" inputmode="numeric" value="${s.days_ahead}">
+    <div class="row2"><div><label>كم يوم قدّام يگدر الشخص يحجز</label><input name="days" inputmode="numeric" value="${s.days_ahead}"></div>
+    <div><label>أرقام محجوزة للاستقبال</label><input name="rs" inputmode="numeric" value="${s.reserved_slots ?? 3}"></div></div>
+    <p class="muted">حجز الناس من الموقع يبدي من الرقم اللي بعدها. الأرقام المحجوزة تنطيها السكرتيرة من «+ حجز».</p>
     <div class="row2"><div><label>آخر وقت لحجز نفس اليوم</label><input type="time" name="cw" value="${String(s.cutoff_weekday).slice(0, 5)}"></div>
     <div><label>آخر وقت يوم الجمعة</label><input type="time" name="cf" value="${String(s.cutoff_friday).slice(0, 5)}"></div></div>
     <label>تنبيه يظهر بأعلى صفحة الحجز <span class="opt">(اختياري)</span></label><input name="notice" maxlength="300" value="${esc(s.notice || "")}">
@@ -502,7 +513,7 @@ function tabSettings() {
     <p class="muted">رابط صفحة الحجز للناس: <span dir="ltr">${esc(location.origin + location.pathname)}</span><br>رابط دخول الموظفين: <span dir="ltr">${esc(location.origin + location.pathname)}#staff</span></p></div>`;
   $("#cfForm").addEventListener("submit", async e => {
     e.preventDefault(); const f = e.target;
-    const row = { booking_open: f.open.value === "1", days_ahead: Math.min(60, Math.max(0, +f.days.value || 0)), cutoff_weekday: f.cw.value, cutoff_friday: f.cf.value, notice: f.notice.value.trim() || null };
+    const row = { booking_open: f.open.value === "1", days_ahead: Math.min(60, Math.max(0, +f.days.value || 0)), cutoff_weekday: f.cw.value, cutoff_friday: f.cf.value, notice: f.notice.value.trim() || null, reserved_slots: Math.min(20, Math.max(0, +f.rs.value || 0)) };
     const { error } = await sb.from("clinic_settings").update(row).eq("id", 1);
     if (error) return msg($("#cfMsg"), "ما انحفظ.");
     Object.assign(S.settings, row); msg($("#cfMsg"), "انحفظت الإعدادات.", "ok");
@@ -517,6 +528,7 @@ async function route() {
   $("#publicView").classList.toggle("hidden", staff);
   $("#staffView").classList.toggle("hidden", !staff);
   $("#staffLink").classList.toggle("hidden", staff);
+  $("#mbar").classList.toggle("hidden", staff);
   if (h === "#setup") { $("#loginBox").classList.add("hidden"); $("#dash").classList.add("hidden"); $("#setupBox").classList.remove("hidden"); return; }
   if (staff) return enterStaff();
   if (channel) { sb.removeChannel(channel); channel = null; }
