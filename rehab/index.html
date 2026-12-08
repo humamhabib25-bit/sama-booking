@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b2e63">
+<title>التأهيل الطبي — مجمع سما الدير التخصصي</title>
+<link rel="icon" href="img/favicon-192.png">
+<link rel="apple-touch-icon" href="img/favicon-192.png">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+
+<div id="loading" class="loading"><div class="spin"></div></div>
+
+<!-- الدخول -->
+<section id="login" class="login hidden">
+  <div class="login-art">
+    <div>
+      <div class="arch"><img src="img/logo-mark.svg" alt="شعار مجمع سما الدير"></div>
+      <h1>قسم التأهيل الطبي<br>والعلاج الطبيعي</h1>
+      <p>مواعيد الجلسات بالساعة، بطاقات المراجعين، وتذكيرات الواتساب — كل الموظفين على نفس الجدول.</p>
+    </div>
+    <p class="small">مجمع سما الدير التخصصي · وجودك ويانا يهمنا</p>
+  </div>
+  <div class="login-form">
+    <form id="loginForm" class="login-box" autocomplete="on">
+      <h2>دخول الموظفين</h2>
+      <p class="muted">نفس حساب موقع حجز المجمع</p>
+      <div id="loginErr" class="err hidden"></div>
+      <label class="f"><span>اسم المستخدم</span><input class="in" id="lu" dir="ltr" autocomplete="username" required></label>
+      <label class="f"><span>كلمة المرور</span><input class="in" id="lp" type="password" dir="ltr" autocomplete="current-password" required></label>
+      <button class="btn green block" id="loginBtn" type="submit">دخول</button>
+    </form>
+  </div>
+</section>
+
+<!-- التطبيق -->
+<div id="app" class="shell hidden">
+  <aside class="side">
+    <div class="brand"><div class="logo"><img src="img/logo-mark.svg" alt=""></div><div><b>التأهيل الطبي</b><small id="centerName">مجمع سما الدير</small></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="me" id="me"></div>
+  </aside>
+  <main class="main" id="view"></main>
+  <nav class="mnav" id="mnav"></nav>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="js/config.js?v=1"></script>
+<script src="js/engine.js?v=1"></script>
+<script src="js/wa.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
