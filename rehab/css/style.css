@@ -301,3 +301,38 @@ textarea.in{min-height:70px;resize:vertical}
 @media (max-width:900px){.monly{display:inline-flex}}
 td.num{display:table-cell}
 @media (max-width:600px){.slot{grid-template-columns:62px 1fr;gap:8px}.sess .acts{width:100%}.kpis .kpi:last-child{grid-column:1/-1}}
+
+/* ---------- نافذة حجز الخطة + ضبط الموبايل ---------- */
+.pm-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.pm-grid #pmPrev{position:sticky;top:0}
+@media (max-width:820px){
+  .pm-grid{grid-template-columns:minmax(0,1fr)}
+  .pm-grid #pmPrev{position:static}
+  .preview{max-height:none}
+}
+@media (max-width:600px){
+  /* النوافذ تصير صفحة كاملة بالموبايل: العنوان فوق ثابت، والأزرار تحت ثابتة */
+  .modal{padding:0;align-items:stretch;overflow:hidden}
+  .dialog,.dialog.wide{width:100%;max-width:100%;border-radius:0;display:flex;flex-direction:column;height:100dvh;height:100vh;height:100dvh;animation:none}
+  .dialog-h{padding:12px 14px;flex:none}
+  .dialog-h h3{font-size:16px}
+  .dialog-b{padding:14px;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .dialog-f{flex:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:8px}
+  .dialog-f .btn{flex:1 1 calc(50% - 8px);min-height:46px}
+  .dialog-f .btn.green,.dialog-f .btn.blue:last-child{flex-basis:100%;order:-1}
+  /* خط 16 حتى الآيفون ما يكبّر الصفحة عند الكتابة */
+  .in,select.in,textarea.in{font-size:16px;min-height:46px}
+  label.f{margin-bottom:14px}
+  label.f>span{font-size:14px}
+  .seg{gap:6px}
+  .seg button{flex:1 1 auto;min-height:42px;padding:6px 10px;font-size:14px}
+  .slotgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .slotgrid button{min-height:44px;padding:6px 2px}
+  .pv{font-size:13px;gap:8px}
+  .row>.in{min-width:0}
+  .switch{font-size:13px;line-height:1.5}
+  .card{padding:14px}
+  .drawer-p{width:100%}
+  .dhead .row .btn{flex:1 1 auto}
+  .toast{z-index:120}
+}

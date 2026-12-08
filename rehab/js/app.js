@@ -438,7 +438,7 @@
     var st = S.settings, slots = E.slotsOf(st);
     var pm = { pid: pid || null, total: 10, pattern: 'SAT_MON_WED', custom: [6, 1, 3], start: E.today(), time: slots[Math.floor(slots.length / 2)] || slots[0],
       therapist: '', price: st.default_price, totalPrice: null, payMode: 'none', paid: 0, override: false, title: '', notes: '', q: '' };
-    var w = openModal('<div class="split" style="grid-template-columns:minmax(0,1.15fr) minmax(280px,1fr)"><div id="pmForm"></div><div id="pmPrev"></div></div>',
+    var w = openModal('<div class="pm-grid"><div id="pmForm"></div><div id="pmPrev"></div></div>',
       { title: 'حجز خطة علاج طبيعي', wide: true, nofocus: true, foot: '<button class="btn ghost" data-close>إلغاء</button><button class="btn green" id="pmOk">' + ic('check') + ' تأكيد وحجز الجلسات</button>' });
     var result = null;
 
