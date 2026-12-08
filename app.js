@@ -321,7 +321,7 @@ async function enterStaff() {
   if (dc.data) S.docs = dc.data; S.links = lk.data || [];
   if (p.role === "admin") { const sp = await sb.from("staff_profiles").select("*").order("created_at"); S.staff = sp.data || []; }
   $("#whoName").textContent = p.full_name; $("#whoRole").textContent = p.role === "admin" ? "· الإدارة" : "· الاستقبال";
-  const tabs = p.role === "admin" ? [["b", "الحجوزات"], ["d", "الأطباء"], ["s", "الموظفين والربط"], ["p", "الأقسام"], ["c", "الإعدادات"]] : [["b", "الحجوزات"]];
+  const tabs = p.role === "admin" ? [["b", "الحجوزات"], ["t", "الإحصائيات"], ["d", "الأطباء"], ["s", "الموظفين والربط"], ["p", "الأقسام"], ["c", "الإعدادات"]] : [["b", "الحجوزات"]];
   $("#tabs").innerHTML = tabs.map(([k, t]) => `<button class="tab" data-tab="${k}">${t}</button>`).join("");
   $("#dash").classList.remove("hidden");
   showTab("b");
@@ -329,7 +329,7 @@ async function enterStaff() {
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
 function showTab(k) {
   $$("#tabs .tab").forEach(b => b.classList.toggle("on", b.dataset.tab === k));
-  ({ b: tabBookings, d: tabDoctors, s: tabStaff, p: tabDeps, c: tabSettings })[k]();
+  ({ b: tabBookings, t: tabStats, d: tabDoctors, s: tabStaff, p: tabDeps, c: tabSettings })[k]();
 }
 
 /* ----- الحجوزات ----- */
@@ -616,6 +616,68 @@ function tabDeps() {
     b.textContent = error ? "ما انحفظ" : "انحفظ ✓"; if (!error) Object.assign(S.deps.find(p => p.id === id), row);
     setTimeout(() => { b.textContent = "حفظ"; }, 1500);
   });
+}
+
+/* ----- الإحصائيات (الإدارة) ----- */
+const WEEKN = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const SRCN = { wa: "واتساب", ig: "انستگرام", fb: "فيسبوك", google: "گوگل", tt: "تيك توك", direct: "مباشر", other: "مواقع ثانية" };
+let stRange = "month";
+function stDates(k) {
+  const t = S.today, d = pd(t);
+  if (k === "today") return [t, t];
+  if (k === "week") { const back = (d.getDay() + 1) % 7; return [addDays(t, -back), t]; }
+  if (k === "month") return [t.slice(0, 8) + "01", t];
+  if (k === "30") return [addDays(t, -29), t];
+  if (k === "90") return [addDays(t, -89), t];
+  return [$("#stF")?.value || addDays(t, -29), $("#stT")?.value || t];
+}
+const fmt = n => Number(n || 0).toLocaleString("en-US");
+const pct = (a, b) => b ? Math.round(a * 100 / b) + "%" : "—";
+const bars = (rows, label, val, color, extra = () => "") => { const mx = Math.max(1, ...rows.map(val)); return rows.map(r => `<div class="sbar"><span class="sl">${label(r)}</span><span class="st2"><i style="width:${Math.max(2, val(r) * 100 / mx)}%;background:${color(r)}"></i></span><b>${fmt(val(r))}</b>${extra(r)}</div>`).join(""); };
+function tabStats() {
+  const [f, t] = stDates(stRange);
+  $("#tabBody").innerHTML = `
+    <div class="kpis" id="stCards"><div class="card">جاري التحميل…</div></div>
+    <div class="card"><div class="bar" style="margin:0;align-items:end">
+      <div style="flex:3 1 320px"><label>الفترة</label><div class="seg" id="stSeg">${[["today", "اليوم"], ["week", "هذا الأسبوع"], ["month", "هذا الشهر"], ["30", "آخر 30 يوم"], ["90", "آخر 3 أشهر"], ["custom", "فترة مخصصة"]].map(([k, l]) => `<button type="button" data-r="${k}" class="${k === stRange ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      <div class="${stRange === "custom" ? "" : "hidden"}" id="stCustom" style="flex:2 1 260px;display:flex;gap:8px"><div><label>من</label><input type="date" id="stF" value="${f}"></div><div><label>إلى</label><input type="date" id="stT" value="${t}"></div></div>
+    </div></div>
+    <div id="stBody"></div>`;
+  $("#stSeg").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; stRange = b.dataset.r; tabStats(); });
+  ["#stF", "#stT"].forEach(s => $(s).addEventListener("change", loadStats));
+  loadStats();
+}
+async function loadStats() {
+  const [f, t] = stDates(stRange);
+  $("#stBody").innerHTML = `<div class="card muted">جاري الحساب…</div>`;
+  const { data: s, error } = await sb.rpc("admin_stats", { p_from: f, p_to: t });
+  if (error || !s) { $("#stBody").innerHTML = `<div class="msg err">ما گدرت أجيب الإحصائيات.</div>`; return; }
+  const c = s.cards, T = s.totals;
+  $("#stCards").innerHTML = [["حجوزات اليوم", c.b_today, `${fmt(c.new_today)} انحجزت اليوم`], ["حجوزات هذا الأسبوع", c.b_week, "من السبت"], ["حجوزات هذا الشهر", c.b_month, ""], ["زيارات اليوم", c.v_today, ""], ["زيارات الأسبوع", c.v_week, ""], ["زيارات الشهر", c.v_month, ""]]
+    .map(([l, n, h], i) => `<div class="kpi ${i > 2 ? "v" : ""}"><span>${l}</span><b>${fmt(n)}</b>${h ? `<small>${h}</small>` : ""}</div>`).join("");
+  const days = s.by_day || [], many = days.length > 1;
+  const wk = (s.by_weekday || []);
+  const srcKnown = T.online + T.staff;
+  $("#stBody").innerHTML = `
+    <div class="kpis small">
+      <div class="kpi"><span>الحجوزات</span><b>${fmt(T.bookings)}</b><small>${fmt(T.patients)} مراجع مختلف</small></div>
+      <div class="kpi g"><span>حضروا</span><b>${fmt(T.arrived)}</b><small>${pct(T.arrived, T.bookings)} من الحجوزات</small></div>
+      <div class="kpi r"><span>ملغي</span><b>${fmt(T.cancelled)}</b><small>${pct(T.cancelled, T.bookings + T.cancelled)}</small></div>
+      <div class="kpi v"><span>زيارات الموقع</span><b>${fmt(T.visits)}</b><small>${fmt(T.visitors)} زائر</small></div>
+      <div class="kpi"><span>حجز من الموقع</span><b>${fmt(T.online)}</b><small>${srcKnown ? "الاستقبال " + fmt(T.staff) : "يبدي يتسجل من اليوم"}</small></div>
+      <div class="kpi"><span>نسبة التحويل</span><b>${T.visitors ? pct(T.online, T.visitors) : "—"}</b><small>زائر ← حجز</small></div>
+    </div>
+    ${many ? `<div class="card"><h3>الحجوزات والزيارات يوم بيوم</h3><div class="trend">${(() => { const mx = Math.max(1, ...days.map(d => Math.max(d.b, d.v))); return days.map(d => `<div class="tcol" title="${esc(dayLabel(d.d))}: ${d.b} حجز · ${d.v} زيارة"><div class="tb"><i class="b" style="height:${d.b * 100 / mx}%"></i><i class="v" style="height:${d.v * 100 / mx}%"></i></div><span>${pd(d.d).getDate()}</span></div>`).join(""); })()}</div><div class="legend"><span><i class="b"></i>حجوزات</span><span><i class="v"></i>زيارات</span></div></div>` : ""}
+    <div class="setgrid">
+      <div class="card"><h3>الحجوزات حسب الطبيب</h3>${s.by_doctor.length ? bars(s.by_doctor, r => `<span class="swatch" style="background:${esc(r.color || "#DCEAF7")}"></span> ${esc(r.name)}`, r => r.b, () => "#1565c0", r => `<small class="muted">${r.arr ? "حضر " + fmt(r.arr) : ""}${r.canc ? " · ملغي " + fmt(r.canc) : ""}</small>`) : '<p class="muted">ماكو حجوزات.</p>'}</div>
+      <div class="card"><h3>ترتيب أيام الأسبوع</h3>${wk.length ? bars(wk, r => WEEKN[r.w], r => r.b, (r) => r === wk[0] ? "#1f8a4c" : "#85CED1") : '<p class="muted">ماكو حجوزات.</p>'}</div>
+      <div class="card"><h3>أكثر الأيام حجوزات</h3>${s.top_dates.length ? `<ol class="rank">${s.top_dates.map(r => `<li><span>${esc(dayLabel(r.d))}</span><b>${fmt(r.b)}</b></li>`).join("")}</ol>` : '<p class="muted">ماكو حجوزات.</p>'}</div>
+      <div class="card"><h3>ساعات الحجز</h3><p class="muted">بأي ساعة الناس يحجزون (وقت تسجيل الحجز).</p>${s.by_hour.length ? bars(s.by_hour, r => `${r.h % 12 || 12} ${r.h < 12 ? "ص" : "م"}`, r => r.b, () => "#1565c0") : '<p class="muted">ماكو بيانات.</p>'}</div>
+      <div class="card"><h3>منين إجوا الزوار</h3>${s.visit_src.length ? bars(s.visit_src, r => SRCN[r.s] || esc(r.s), r => r.n, () => "#0b7f86") : '<p class="muted">العداد يبدي يحسب من اليوم.</p>'}
+        ${s.visit_dev.length ? `<p class="muted" style="margin-top:10px">${s.visit_dev.map(r => `${r.s === "mobile" ? "موبايل" : r.s === "desktop" ? "حاسبة" : esc(r.s)}: ${fmt(r.n)}`).join(" · ")}</p>` : ""}</div>
+      <div class="card"><h3>أرقام المراجعين</h3><p>${fmt(T.with_phone)} من ${fmt(T.bookings)} حجز بيها رقم موبايل (${pct(T.with_phone, T.bookings)}).</p><p class="muted">تگدر تنزلها من «الإعدادات ← أرقام المراجعين».</p></div>
+    </div>
+    <p class="muted">الفترة: ${esc(dayLabel(s.from))} إلى ${esc(dayLabel(s.to))}. الحجوزات تنحسب حسب يوم الموعد، والملغية ما تنحسب.</p>`;
 }
 
 /* ----- الإعدادات ----- */

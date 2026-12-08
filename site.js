@@ -98,6 +98,19 @@
     }), { rootMargin: "-45% 0px -50% 0px" });
     links.forEach(l => { const s = document.getElementById(l.dataset.go); if (s) io.observe(s); });
   }
+  // عداد زيارات الموقع (مرة وحدة لكل جلسة، بدون أي معلومات شخصية)
+  try {
+    if (!/^#(staff|setup)/.test(location.hash) && !sessionStorage.getItem("sama_v")) {
+      sessionStorage.setItem("sama_v", "1");
+      let id = localStorage.getItem("sama_vid"); if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); localStorage.setItem("sama_vid", id); }
+      const r = (new URLSearchParams(location.search).get("r") || "").toLowerCase().slice(0, 20);
+      const ref = document.referrer || "";
+      const src = r || (/instagram/.test(ref) ? "ig" : /facebook|fb\./.test(ref) ? "fb" : /google\./.test(ref) ? "google" : /tiktok/.test(ref) ? "tt" : /whatsapp|wa\.me/.test(ref) ? "wa" : ref && !ref.includes(location.host) ? "other" : "direct");
+      const dev = matchMedia("(max-width: 860px)").matches ? "mobile" : "desktop";
+      const C = window.SAMA_CONFIG;
+      fetch(C.url + "/rest/v1/rpc/log_visit", { method: "POST", headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + C.key }, body: JSON.stringify({ p_visitor: id, p_source: src, p_device: dev }), keepalive: true }).catch(() => {});
+    }
+  } catch {}
   const syncStaff = () => {
     const staff = location.hash === "#staff" || location.hash === "#setup";
     nav.classList.toggle("hidden", staff);
