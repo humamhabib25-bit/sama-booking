@@ -541,4 +541,6 @@ window.addEventListener("hashchange", route);
   catch { $("#docs").innerHTML = `<div class="doc empty">ما گدرنا نحمّل الأطباء. تأكد من الإنترنت وحدّث الصفحة.</div>`; }
   route();
 })();
+/* واجهة صغيرة لملف site.js (أقسام موقع المجمع) */
+window.SAMA_APP = { openBook: id => openBook(id || null), docs: () => S.docs, ready: () => !!S.settings };
 }

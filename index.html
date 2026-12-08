@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>حجز مجمع سما الدير التخصصي</title>
-<meta name="description" content="احجز موعدك مع أطباء مجمع سما الدير التخصصي - الدير، البصرة">
+<title>مجمع سما الدير التخصصي | احجز موعدك</title>
+<meta name="description" content="مجمع سما الدير التخصصي بالدير، البصرة: عيادات اختصاص ومختبر وسونار وصيدلية وأسنان. احجز موعدك أونلاين وخذ رقمك فوراً.">
 <meta name="theme-color" content="#0d47a1">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="مجمع سما الدير التخصصي">
@@ -17,7 +17,7 @@
 <meta property="og:locale" content="ar_IQ">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -28,21 +28,122 @@
     <a class="staffbtn" id="staffLink" href="#staff">الموظفين</a>
   </div>
 </header>
+<nav class="snav" id="snav" aria-label="أقسام الموقع">
+  <div class="wrap">
+    <a href="#top-book" data-go="hero">الحجز</a>
+    <a href="#doctors" data-go="doctors">الأطباء</a>
+    <a href="#services" data-go="services">الخدمات</a>
+    <a href="#prices" data-go="prices">الأسعار</a>
+    <a href="#about" data-go="about">عن المجمع</a>
+    <a href="#tips" data-go="tips">نصائح</a>
+    <a href="#gallery" data-go="gallery">صور</a>
+    <a href="#contact" data-go="contact">التواصل</a>
+  </div>
+</nav>
 
 <!-- ================= PUBLIC ================= -->
 <main id="publicView">
-  <section class="hero">
-    <div class="wrap">
-      <div id="notice" class="notice hidden"></div>
-      <h2>احجز موعدك من بيتك</h2>
-      <p>اختار الطبيب واليوم، وخذ رقم حجزك فوراً. احتفظ بالوصل وراويه للاستقبال وقت تجي.</p>
-      <button class="btn light" id="openBook">احجز موعد</button>
+  <section class="hero" id="hero">
+    <div class="wrap herogrid">
+      <div class="herotext">
+        <div id="notice" class="notice hidden"></div>
+        <span class="kicker">وجودك ويانا يهمنا</span>
+        <h2>احجز موعدك من بيتك</h2>
+        <p>اختار الطبيب واليوم، وخذ رقم حجزك فوراً. احتفظ بالوصل وراويه للاستقبال وقت تجي.</p>
+        <div class="herobtns">
+          <button class="btn light" id="openBook">احجز موعد</button>
+          <a class="btn outline" id="heroWa" href="#" target="_blank" rel="noopener">اسأل على واتساب</a>
+        </div>
+        <ul class="facts">
+          <li><b>7</b><span>عيادات اختصاص</span></li>
+          <li><b>3:30</b><span>الدوام من العصر</span></li>
+          <li><b>مختبر</b><span>وسونار وصيدلية</span></li>
+        </ul>
+      </div>
+      <figure class="heroimg"><img src="img/hero-aerial.webp" alt="بناية مجمع سما الدير التخصصي من الجو" fetchpriority="high"></figure>
     </div>
   </section>
-  <section class="wrap">
+
+  <section class="wrap" id="doctors">
     <div class="docs" id="docs"><div class="doc empty" id="docsLoading">جاري تحميل الأطباء…</div></div>
   </section>
-  <div class="mbar" id="mbar"><button class="btn green" id="openBook2">احجز موعد</button></div>
+
+  <section class="sec" id="services">
+    <div class="wrap">
+      <div class="sechead"><span class="eyebrow">الخدمات</span><h2>كل اللي تحتاجه بزيارة وحدة</h2></div>
+      <div class="svcs" id="svcs"></div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="prices">
+    <div class="wrap">
+      <div class="sechead"><span class="eyebrow">الأسعار</span><h2>تعرف السعر قبل لا تجي</h2></div>
+      <div class="fees" id="fees"></div>
+      <h3 class="subh">باقات التحاليل</h3>
+      <p class="muted" id="pkgNote"></p>
+      <div class="pkgs" id="pkgs"></div>
+      <p class="muted small">الأسعار بالدينار العراقي، وممكن تتغير. للتأكد اسأل على الواتساب.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="about">
+    <div class="wrap aboutgrid">
+      <div>
+        <div class="sechead"><span class="eyebrow">عن المجمع</span><h2 id="aboutTitle"></h2></div>
+        <p class="lead" id="aboutText"></p>
+        <ul class="ticks" id="aboutPts"></ul>
+      </div>
+      <div class="card hours">
+        <h3>أوقات الدوام</h3>
+        <div id="hours"></div>
+        <p class="muted small">المجمع مو طوارئ. بالحالات الطارئة روح لأقرب طوارئ مستشفى.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="tips">
+    <div class="wrap">
+      <div class="sechead"><span class="eyebrow">نصائح صحية</span><h2>معلومة تنفعك قبل لا تحتاجنا</h2></div>
+      <div class="tips" id="tipsList"></div>
+      <p class="center"><a class="btn ghost" id="igLink" href="#" target="_blank" rel="noopener">نصايح أكثر على انستگرام</a></p>
+    </div>
+  </section>
+
+  <section class="sec" id="gallery">
+    <div class="wrap">
+      <div class="sechead"><span class="eyebrow">صور</span><h2>جولة بالمجمع</h2></div>
+      <div class="gal" id="gal"></div>
+    </div>
+  </section>
+
+  <section class="sec contact" id="contact">
+    <div class="wrap contactgrid">
+      <div>
+        <div class="sechead"><span class="eyebrow">التواصل</span><h2>نستقبلك بالدير، شارع المستشفى</h2></div>
+        <p class="lead">للحجز والاستفسار راسلنا واتساب أو اتصل، أو احجز من الموقع مباشرة.</p>
+        <div class="cbtns">
+          <a class="btn green" id="cWa" href="#" target="_blank" rel="noopener">واتساب</a>
+          <a class="btn light" id="cCall" href="#">اتصال</a>
+          <a class="btn outline" id="cMap" href="#" target="_blank" rel="noopener">الموقع على الخريطة</a>
+          <a class="btn outline" id="cIg" href="#" target="_blank" rel="noopener">انستگرام</a>
+        </div>
+      </div>
+      <div class="cbook">
+        <h3>جاهز تحجز؟</h3>
+        <p>خذ رقمك من هسه، وتعال على دورك.</p>
+        <button class="btn green" id="openBook3">احجز موعد</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <img src="img/logo.png" alt="">
+      <div><b>مجمع سما الدير التخصصي</b><span>قضاء الدير - شارع المستشفى، البصرة · 07770021007</span></div>
+    </div>
+  </footer>
+
+  <div class="mbar" id="mbar"><button class="btn green" id="openBook2">احجز موعد</button><a class="btn wa" id="mWa" href="#" target="_blank" rel="noopener" aria-label="واتساب">واتساب</a></div>
 </main>
 
 <!-- booking modal -->
@@ -135,7 +236,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="content.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script src="site.js?v=6"></script>
 </body>
 </html>
