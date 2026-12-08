@@ -14,7 +14,9 @@ const ERR = {
   DATE_TOO_FAR: "هذا اليوم بعده ما مفتوح للحجز.",
   DOCTOR_OFF: "الطبيب ما يداوم بهذا اليوم، اختار يوم ثاني.",
   TODAY_CLOSED: "انتهى دوام اليوم، اختار يوم ثاني.",
-  BAD_PHONE: "رقم الموبايل لازم يكون عراقي ويبدي بـ 07 (11 رقم)، أو خليه فارغ.",
+  BAD_PHONE: "رقم الموبايل لازم يكون عراقي ويبدي بـ 07 (11 رقم).",
+  PHONE_REQUIRED: "اكتب رقم الموبايل حتى يوصلك الوصل وتگدر نتواصل وياك.",
+  AGE_REQUIRED: "اكتب عمر المراجع.",
   BAD_NAME: "اكتب الاسم الثلاثي للمراجع.",
   BAD_AGE: "العمر مو صحيح.",
   FULL: "الحجوزات لهذا الطبيب بهذا اليوم اكتملت، اختار يوم ثاني.",
@@ -29,10 +31,24 @@ const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return 
 const dayLabel = s => { const d = pd(s); return `${DAYN[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
 const toMin = t => { const [h, m] = String(t || "0:0").split(":").map(Number); return h * 60 + m; };
 
-const S = { settings: null, deps: [], docs: [], today: ymd(new Date()), now: "00:00", sel: { doc: null, date: null }, profile: null, staff: [] };
+const S = { settings: null, deps: [], docs: [], links: [], today: ymd(new Date()), now: "00:00", sel: { doc: null, date: null }, profile: null, staff: [] };
+const PALETTE = ["#DCEAF7", "#F6E1E8", "#E2F1E4", "#FBEBD5", "#E8E2F4", "#D9F0EF", "#F3F0D6", "#FDE2D6", "#E0E7F1", "#EAF3D8", "#F1DDF0", "#D8ECF7"];
+const docColor = d => d?.color || PALETTE[Math.max(0, S.docs.indexOf(d)) % PALETTE.length];
+const isAdmin = () => S.profile?.role === "admin";
+// الأطباء المربوطين بموظف (أكثر من موظف يگدر ينربط بنفس الطبيب)
+const linkedUsers = docId => [...new Set([...S.links.filter(l => l.doctor_id === docId).map(l => l.user_id), ...(S.docs.find(d => d.id === docId)?.secretary_id ? [S.docs.find(d => d.id === docId).secretary_id] : [])])];
+const myDocs = () => isAdmin() ? S.docs : S.docs.filter(d => linkedUsers(d.id).includes(S.profile?.user_id));
+const waNum = p => { const d = String(p || "").replace(/\D/g, ""); return d.startsWith("964") ? d : d.startsWith("0") ? "964" + d.slice(1) : d.length === 10 ? "964" + d : d; };
+const SITE_URL = "https://humamhabib25-bit.github.io/sama-booking/";
+const WA_DEFAULT = "مجمع سما الدير التخصصي\nوصل حجز موعد ✓\n\nرقم الحجز: {الرقم}\nالاسم: {الاسم}\nالطبيب: {الطبيب}\nاليوم: {اليوم}\nرمز التحقق: {الرمز}\n\nراوي هذا الوصل للاستقبال وقت توصل.\n{الرابط}";
+function waText(t) {
+  const tpl = S.settings?.wa_template || WA_DEFAULT;
+  const map = { "{الرقم}": t.serial, "{الاسم}": t.name, "{الطبيب}": t.doctor, "{اليوم}": dayLabel(String(t.date)), "{الرمز}": t.code, "{الدوام}": t.hours || "", "{الرابط}": SITE_URL };
+  return tpl.replace(/\{[^}]+\}/g, k => map[k] ?? k);
+}
 const depName = id => S.deps.find(d => d.id === id)?.name || "";
 const docById = id => S.docs.find(d => d.id === id);
-const photo = d => d.photo_url || "img/logo.png";
+const photo = d => (!d.photo_url || d.photo_url.endsWith("logo.png")) ? "img/logo-mark.svg" : d.photo_url;
 const isLogo = d => !d.photo_url || d.photo_url.endsWith("logo.png");
 
 function openModal(id) { $(id).classList.remove("hidden"); document.body.style.overflow = "hidden"; }
@@ -46,12 +62,13 @@ async function loadBase() {
     sb.rpc("server_today"),
     sb.from("clinic_settings").select("*").eq("id", 1).single(),
     sb.from("clinic_departments").select("*").order("sort"),
-    sb.from("clinic_doctors").select("id,department_id,name,specialty,details,photo_url,work_days,hours_text,daily_limit,sort,active").order("sort")
+    sb.from("clinic_doctors").select("id,department_id,name,specialty,details,photo_url,work_days,hours_text,daily_limit,sort,active,color").order("sort")
   ]);
   if (t.data) { S.today = t.data.today; S.now = t.data.time; }
   S.settings = st.data || { booking_open: true, days_ahead: 7, cutoff_weekday: "20:00", cutoff_friday: "12:00" };
   S.deps = dp.data || []; S.docs = dc.data || [];
   if (dc.error) throw dc.error;
+  window.dispatchEvent(new CustomEvent("sama:ready", { detail: S.settings }));
 }
 
 /* ===================== الواجهة العامة ===================== */
@@ -82,7 +99,7 @@ function fillDeptSelect(staffOnly) {
 }
 function availableDocs(staffOnly) {
   let docs = S.docs.filter(d => d.active);
-  if (staffOnly && S.profile?.role === "secretary") docs = docs.filter(d => d.secretary_id === S.profile.user_id);
+  if (staffOnly && S.profile && !isAdmin()) docs = docs.filter(d => linkedUsers(d.id).includes(S.profile.user_id));
   return docs;
 }
 let bookStaffMode = false;
@@ -140,6 +157,9 @@ function openBook(docId, staffMode = false) {
   $("#resvWrap").classList.toggle("hidden", !staffMode || rs < 1);
   $("#resvN").textContent = rs > 1 ? `من 1 إلى ${rs}` : "رقم 1";
   $("#fResv").checked = false;
+  const phoneReq = !staffMode && S.settings.phone_required, ageReq = !staffMode && S.settings.age_required;
+  $("#phoneOpt").innerHTML = phoneReq ? '<span class="req">*</span>' : "(اختياري)";
+  $("#ageOpt").innerHTML = ageReq ? '<span class="req">*</span>' : "(اختياري)";
   fillDeptSelect(staffMode);
   const d = docById(docId); $("#fDept").value = d ? d.department_id : "";
   fillDocSelect();
@@ -156,30 +176,45 @@ $("#bookForm").addEventListener("submit", async e => {
   const name = $("#fName").value.trim(), phone = $("#fPhone").value.trim();
   const age = $("#fAge").value.trim() ? +$("#fAge").value.replace(/[^\d]/g, "") : null;
   if (name.split(/\s+/).length < 2) return msg(m, ERR.BAD_NAME);
+  if (!phone && !bookStaffMode && S.settings.phone_required) return msg(m, ERR.PHONE_REQUIRED);
   if (phone && !/^(\+?964|0)?7\d{9}$/.test(phone.replace(/[\s-]/g, ""))) return msg(m, ERR.BAD_PHONE);
+  if (age == null && !bookStaffMode && S.settings.age_required) return msg(m, ERR.AGE_REQUIRED);
   btn.disabled = true; btn.textContent = "جاري التثبيت…";
   try {
     const { data, error } = await sb.rpc("book_appointment", { p_doctor: S.sel.doc, p_date: S.sel.date, p_name: name, p_phone: phone || null, p_age: age, p_notes: $("#fNotes").value.trim() || null, p_reserved: bookStaffMode && $("#fResv").checked });
     if (error) throw error;
+    if (!data || data.serial == null) throw new Error("NO_TICKET");
     closeModal($("#bookModal"));
     $("#bookForm").reset();
-    await showTicket(data);
+    showTicket(data, bookStaffMode);
     if (bookStaffMode && typeof reloadBookings === "function") reloadBookings();
-  } catch (err) { msg(m, errText(err)); }
+  } catch (err) { msg(m, err?.message === "NO_TICKET" ? "انحجز الموعد بس ما وصلنا الوصل. احجز مرة ثانية بنفس الاسم والرقم ويطلعلك نفس رقمك." : errText(err)); }
   finally { btn.disabled = false; btn.textContent = "ثبّت الحجز"; }
 });
 
 /* ===================== وصل الحجز ===================== */
 let lastTicket = null;
-const logoImg = new Image(); logoImg.src = "img/logo.png";
-async function showTicket(t) {
+const logoImg = new Image(); logoImg.src = "img/logo-badge.png";
+const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+// الوصل يفتح فوراً بالمعلومات، والصورة تترسم بعدين (حتى لو الخط أو الشعار تأخر بالتحميل)
+async function showTicket(t, staffMode = false) {
   lastTicket = t;
-  try { await Promise.all([document.fonts.load('700 60px "Janna"'), document.fonts.load('400 30px "Janna"')]); } catch {}
-  if (!logoImg.complete) await new Promise(r => { logoImg.onload = logoImg.onerror = r; });
-  drawTicket(t);
   $("#tTitle").textContent = t.existing ? "عندك حجز سابق بنفس اليوم" : "تم الحجز ✓";
   msg($("#tMsg"), t.existing ? "هذا رقمك اللي حجزته قبل. ما انضاف حجز جديد." : "", "info");
+  $("#tSum").innerHTML = `<span class="big">${esc(t.serial)}</span><div><b>${esc(t.name)}</b></div><div>${esc(t.doctor)}</div><div class="muted">${esc(dayLabel(String(t.date)))} · رمز التحقق ${esc(t.code)}</div>`;
+  const wa = $("#tWa"), st = S.settings || {};
+  if (staffMode && st.wa_staff !== false && t.phone) { wa.href = `https://wa.me/${waNum(t.phone)}?text=${encodeURIComponent(waText(t))}`; wa.textContent = "إرسال الوصل لواتساب المراجع"; wa.classList.remove("hidden"); }
+  else if (!staffMode && st.wa_public !== false) { wa.href = `https://wa.me/${waNum(C.clinicPhone)}?text=${encodeURIComponent(waText(t))}`; wa.textContent = "احفظ الوصل بالواتساب"; wa.classList.remove("hidden"); }
+  else wa.classList.add("hidden");
+  $("#tFoot").textContent = staffMode ? "إرسال الوصل يفتح محادثة المراجع والوصل مكتوب، بس دوس إرسال." : (st.wa_public !== false ? "«احفظ الوصل بالواتساب» يفتح محادثة المجمع والوصل مكتوب، دوس إرسال حتى يبقى الوصل عندك ونأكدلك الحجز. " : "") + "احتفظ بالوصل وراويه للاستقبال.";
+  $("#ticket").classList.add("hidden");
   openModal("#ticketModal");
+  if (staffMode && st.wa_auto && t.phone) window.open(wa.href, "_blank");
+  try {
+    await within(Promise.all([document.fonts.load('700 60px "Janna"'), document.fonts.load('400 30px "Janna"')]), 1500);
+    if (!logoImg.complete) await within(new Promise(r => { logoImg.onload = logoImg.onerror = r; }), 1500);
+  } catch {}
+  try { drawTicket(t); $("#ticket").classList.remove("hidden"); } catch (e) { console.error(e); }
 }
 function lattice(ctx, x, y, w, h, u) {
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -228,7 +263,7 @@ function drawTicket(t) {
   ctx.fillStyle = "#0b2e63"; ctx.font = '400 30px "Janna", Tahoma';
   ctx.fillText("راوي هذا الوصل للاستقبال وقت توصل · الأرقام تتجدد كل يوم", cx, 1262);
   ctx.fillStyle = "#5b6e8c"; ctx.font = '400 28px "Janna", Tahoma';
-  ctx.fillText(C.clinicAddress + " · " + C.clinicPhone, cx, 1310);
+  ctx.fillText((S.settings?.ticket_note || C.clinicAddress) + " · " + C.clinicPhone, cx, 1310);
 }
 const fileBase = () => `حجز-${lastTicket.serial}-${lastTicket.date}`;
 function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
@@ -282,9 +317,10 @@ async function enterStaff() {
   const { data: p } = await sb.from("staff_profiles").select("*").eq("user_id", session.user.id).maybeSingle();
   if (!p || !p.active) { await sb.auth.signOut(); $("#loginBox").classList.remove("hidden"); msg($("#loginMsg"), "الحساب موقوف أو غير موجود. راجع الإدارة."); return; }
   S.profile = p;
-  const dc = await sb.from("clinic_doctors").select("*").order("sort"); if (dc.data) S.docs = dc.data;
+  const [dc, lk] = await Promise.all([sb.from("clinic_doctors").select("*").order("sort"), sb.from("doctor_staff").select("doctor_id,user_id")]);
+  if (dc.data) S.docs = dc.data; S.links = lk.data || [];
   if (p.role === "admin") { const sp = await sb.from("staff_profiles").select("*").order("created_at"); S.staff = sp.data || []; }
-  $("#whoName").textContent = p.full_name; $("#whoRole").textContent = p.role === "admin" ? "· الإدارة" : "· سكرتارية";
+  $("#whoName").textContent = p.full_name; $("#whoRole").textContent = p.role === "admin" ? "· الإدارة" : "· الاستقبال";
   const tabs = p.role === "admin" ? [["b", "الحجوزات"], ["d", "الأطباء"], ["s", "الموظفين والربط"], ["p", "الأقسام"], ["c", "الإعدادات"]] : [["b", "الحجوزات"]];
   $("#tabs").innerHTML = tabs.map(([k, t]) => `<button class="tab" data-tab="${k}">${t}</button>`).join("");
   $("#dash").classList.remove("hidden");
@@ -297,48 +333,55 @@ function showTab(k) {
 }
 
 /* ----- الحجوزات ----- */
-let channel = null, bDate = null, reloadBookings = null, timer = null;
+let channel = null, bDate = null, reloadBookings = null, timer = null, bRows = [];
 function tabBookings() {
   bDate = bDate || S.today;
-  const myDocs = S.profile.role === "admin" ? S.docs : S.docs.filter(d => d.secretary_id === S.profile.user_id);
+  const docs = myDocs();
+  const multi = S.settings.staff_multi !== false;
   $("#tabBody").innerHTML = `
     <div class="bar noprint">
       <div><label for="bD">اليوم</label><input type="date" id="bD" value="${bDate}"></div>
-      <div><label for="bDoc">الطبيب</label><select id="bDoc"><option value="">الكل</option>${myDocs.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></div>
+      <div><label for="bDoc">الطبيب</label><select id="bDoc"><option value="">الكل</option>${docs.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></div>
       <div><label for="bSt">الحالة</label><select id="bSt"><option value="">الكل</option><option value="active">غير الملغية</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
       <div><label for="bQ">بحث</label><input id="bQ" placeholder="اسم أو رقم"></div>
-      <div style="flex:0 0 auto;display:flex;gap:8px"><button class="btn green small" id="bAdd">+ حجز</button><button class="btn ghost small" id="bPrint">طباعة</button></div>
+      <div style="flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap"><button class="btn green small" id="bAdd">+ حجز</button>${multi ? `<button class="btn green small" id="bMulti">+ حجز متعدد</button>` : ""}<button class="btn ghost small" id="bPrint">طباعة</button></div>
     </div>
     <div class="muted noprint" id="bDay"></div>
     <div class="stats" id="bStats"></div>
     <div id="bList" class="card">جاري التحميل…</div>`;
-  if (!myDocs.length) $("#bList").innerHTML = `<p class="muted">ماكو أطباء مربوطين بحسابك. راجع الإدارة حتى تربطك بأطبائك.</p>`;
+  if (!docs.length) $("#bList").innerHTML = `<p class="muted">ماكو أطباء مربوطين بحسابك. راجع الإدارة حتى تربطك بأطبائك.</p>`;
   const prev = new Set();
-  let rows = [];
+  const mine = new Set(docs.map(d => d.id));
   reloadBookings = async () => {
+    if (!$("#bD")) return;
     bDate = $("#bD").value || S.today;
     $("#bDay").textContent = dayLabel(bDate) + (bDate === S.today ? " (اليوم)" : "");
     const { data, error } = await sb.from("appointments").select("*").eq("appt_date", bDate).order("doctor_id").order("serial");
     if (error) { $("#bList").innerHTML = `<div class="msg err">ما گدرت أجيب الحجوزات.</div>`; return; }
-    const fresh = new Set(prev.size ? data.filter(r => !prev.has(r.id)).map(r => r.id) : []);
-    data.forEach(r => prev.add(r.id));
-    rows = data; draw(fresh);
+    const rows = data.filter(r => mine.has(r.doctor_id));
+    const fresh = new Set(prev.size ? rows.filter(r => !prev.has(r.id)).map(r => r.id) : []);
+    rows.forEach(r => prev.add(r.id));
+    bRows = rows; draw(fresh);
+  };
+  const filtered = () => {
+    const fd = +$("#bDoc").value || null, fs = $("#bSt").value, q = $("#bQ").value.trim();
+    return bRows.filter(r => (!fd || r.doctor_id === fd) && (!fs || (fs === "active" ? r.status !== "cancelled" : r.status === fs)) && (!q || r.patient_name.includes(q) || (r.phone || "").includes(q) || String(r.serial) === q));
   };
   function draw(fresh = new Set()) {
     const fd = +$("#bDoc").value || null, fs = $("#bSt").value, q = $("#bQ").value.trim();
-    let list = rows.filter(r => (!fd || r.doctor_id === fd) && (!fs || (fs === "active" ? r.status !== "cancelled" : r.status === fs)) && (!q || r.patient_name.includes(q) || (r.phone || "").includes(q) || String(r.serial) === q));
-    const act = rows.filter(r => r.status !== "cancelled" && (!fd || r.doctor_id === fd));
-    $("#bStats").innerHTML = `<div class="stat"><b>${act.length}</b><span>حجز فعّال</span></div><div class="stat g"><b>${act.filter(r => r.status === "arrived" || r.status === "done").length}</b><span>حضروا</span></div><div class="stat"><b>${act.filter(r => r.status === "done").length}</b><span>تمت المعاينة</span></div><div class="stat"><b>${rows.filter(r => r.status === "cancelled").length}</b><span>ملغي</span></div>`;
-    if (!myDocs.length) return;
+    const list = filtered();
+    const act = bRows.filter(r => r.status !== "cancelled" && (!fd || r.doctor_id === fd));
+    $("#bStats").innerHTML = `<div class="stat"><b>${act.length}</b><span>حجز فعّال</span></div><div class="stat g"><b>${act.filter(r => r.status === "arrived" || r.status === "done").length}</b><span>حضروا</span></div><div class="stat"><b>${act.filter(r => r.status === "done").length}</b><span>تمت المعاينة</span></div><div class="stat"><b>${bRows.filter(r => r.status === "cancelled").length}</b><span>ملغي</span></div>`;
+    if (!docs.length) return;
     const groups = [...new Set(list.map(r => r.doctor_id))];
     $("#bList").innerHTML = groups.length ? groups.map(id => {
       const d = docById(id), rs = list.filter(r => r.doctor_id === id);
-      const rsv = S.settings.reserved_slots ?? 3, used = new Set(rows.filter(r => r.doctor_id === id && r.status !== "cancelled").map(r => r.serial));
+      const rsv = S.settings.reserved_slots ?? 3, used = new Set(bRows.filter(r => r.doctor_id === id && r.status !== "cancelled").map(r => r.serial));
       const rhtml = rsv > 0 ? `<div class="resv">أرقام الاستقبال: ${Array.from({ length: rsv }, (_, i) => `<b class="${used.has(i + 1) ? "used" : ""}">${i + 1}</b>`).join("")}</div>` : "";
-      return `<div class="docgroup"><h4>${esc(d?.name || "طبيب")} <span class="pill">${rs.filter(r => r.status !== "cancelled").length}</span></h4>${rhtml}
+      return `<div class="docgroup" style="--dc:${esc(docColor(d))}"><h4><span class="swatch" style="background:${esc(docColor(d))}"></span>${esc(d?.name || "طبيب")} <span class="pill">${rs.filter(r => r.status !== "cancelled").length}</span></h4>${rhtml}
       <div class="scroll"><table class="stack"><thead><tr><th>الرقم</th><th>الاسم</th><th>الموبايل</th><th>العمر</th><th>ملاحظة</th><th>وقت الحجز</th><th>الحالة</th></tr></thead><tbody>
       ${rs.map(r => `<tr class="${fresh.has(r.id) ? "new" : ""}"><td class="num" data-l="الرقم">${r.serial}</td><td data-l="الاسم">${esc(r.patient_name)}</td>
-      <td data-l="الموبايل">${r.phone ? `<a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a> · <a href="https://wa.me/964${esc(r.phone.slice(1))}" target="_blank" rel="noopener">واتساب</a>` : '<span class="muted">—</span>'}</td>
+      <td data-l="الموبايل">${r.phone ? `<a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a> · <a href="https://wa.me/${waNum(r.phone)}?text=${encodeURIComponent(waText({ serial: r.serial, name: r.patient_name, doctor: d?.name || "", date: r.appt_date, code: r.ticket_code, hours: d?.hours_text }))}" target="_blank" rel="noopener">إرسال الوصل</a>` : '<span class="muted">—</span>'}</td>
       <td data-l="العمر">${r.age ?? ""}</td><td data-l="ملاحظة">${esc(r.notes || "")}</td>
       <td data-l="وقت الحجز">${new Date(r.created_at).toLocaleTimeString("ar-IQ-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</td>
       <td data-l="الحالة"><select class="st" data-st="${r.id}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${r.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></td></tr>`).join("")}
@@ -348,15 +391,16 @@ function tabBookings() {
   $("#bD").addEventListener("change", () => { prev.clear(); reloadBookings(); });
   ["#bDoc", "#bSt"].forEach(s => $(s).addEventListener("change", () => draw()));
   $("#bQ").addEventListener("input", () => draw());
-  $("#bPrint").addEventListener("click", () => window.print());
+  $("#bPrint").addEventListener("click", () => printBookings(filtered()));
   $("#bAdd").addEventListener("click", () => openBook(+$("#bDoc").value || null, true));
+  $("#bMulti")?.addEventListener("click", () => openMulti(+$("#bDoc").value || null));
   $("#bList").addEventListener("change", async e => {
     const s = e.target.closest("[data-st]"); if (!s) return;
     s.disabled = true;
     const { error } = await sb.from("appointments").update({ status: s.value, updated_at: new Date().toISOString() }).eq("id", +s.dataset.st);
     s.disabled = false;
     if (error) { alertBox("ما انحفظ التغيير."); reloadBookings(); return; }
-    const r = rows.find(x => x.id === +s.dataset.st); if (r) r.status = s.value; draw();
+    const r = bRows.find(x => x.id === +s.dataset.st); if (r) r.status = s.value; draw();
   });
   reloadBookings();
   if (channel) sb.removeChannel(channel);
@@ -365,19 +409,90 @@ function tabBookings() {
 }
 function alertBox(t) { $("#editBody").innerHTML = `<h3>تنبيه</h3><p>${esc(t)}</p><button class="btn blue" data-close>تمام</button>`; openModal("#editModal"); }
 
+/* ----- الطباعة: جدول أعمدة، وكل طبيب بلونه ----- */
+function printBookings(list) {
+  const fd = +$("#bDoc")?.value || null;
+  const groups = [...new Set(list.map(r => r.doctor_id))];
+  const total = list.filter(r => r.status !== "cancelled").length;
+  $("#printArea").innerHTML = `
+    <div class="ph"><div><h2>حجوزات ${esc(dayLabel(bDate))}</h2><div>${fd ? esc(docById(fd)?.name || "") : "كل الأطباء"} · ${total} حجز فعّال</div></div><img src="img/logo-mark.svg" alt=""></div>
+    <table class="ptable"><thead><tr><th>الرقم</th><th>اسم المراجع</th><th>الموبايل</th><th>العمر</th><th>ملاحظة</th><th>الحالة</th><th>حضر</th></tr></thead><tbody>
+    ${groups.map(id => { const d = docById(id), c = docColor(d), rs = list.filter(r => r.doctor_id === id);
+      return `<tr class="dh"><td colspan="7" style="background:${esc(c)}">${esc(d?.name || "طبيب")} — ${esc(d?.specialty || "")} · ${rs.filter(r => r.status !== "cancelled").length} حجز</td></tr>` +
+        rs.map(r => `<tr style="background:${esc(c)}66"><td class="n">${r.serial}</td><td>${esc(r.patient_name)}</td><td dir="ltr" style="text-align:right">${esc(r.phone || "")}</td><td>${r.age ?? ""}</td><td>${esc(r.notes || "")}</td><td>${STATUS[r.status] || ""}</td><td></td></tr>`).join("");
+    }).join("") || `<tr><td colspan="7">ماكو حجوزات.</td></tr>`}
+    </tbody></table>
+    <div class="pfoot">${esc(C.clinicName)} · طُبعت ${new Date().toLocaleString("ar-IQ-u-nu-latn")}</div>`;
+  setTimeout(() => window.print(), 80);
+}
+
+/* ----- حجز متعدد لنفس الطبيب ----- */
+function mRow(i) { return `<div class="mrow"><span>${i}</span><input placeholder="اسم المراجع" data-f="n" maxlength="80"><input placeholder="07XXXXXXXXX" data-f="p" inputmode="tel" dir="ltr" maxlength="16"><input placeholder="العمر" data-f="a" inputmode="numeric" maxlength="3" class="ma"><button type="button" data-rm aria-label="حذف السطر">×</button></div>`; }
+function openMulti(docId) {
+  const docs = myDocs().filter(d => d.active);
+  $("#mDoc").innerHTML = docs.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
+  if (docId && docs.some(d => d.id === docId)) $("#mDoc").value = docId;
+  $("#mDate").value = bDate || S.today; $("#mDate").min = S.today;
+  $("#mRows").innerHTML = [1, 2, 3].map(mRow).join("");
+  $("#mResv").checked = false; msg($("#multiMsg"), "");
+  $("#multiForm").classList.remove("hidden"); $("#multiOut").classList.add("hidden");
+  openModal("#multiModal");
+}
+$("#mAddRow").addEventListener("click", () => { const n = $$("#mRows .mrow").length + 1; if (n > 30) return; $("#mRows").insertAdjacentHTML("beforeend", mRow(n)); $$("#mRows .mrow").at(-1).querySelector("input").focus(); });
+$("#mRows").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b) return; b.closest(".mrow").remove(); $$("#mRows .mrow > span").forEach((s, i) => s.textContent = i + 1); });
+$("#multiForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const m = $("#multiMsg"), btn = $("#multiBtn"), doc = +$("#mDoc").value, date = $("#mDate").value;
+  const rows = $$("#mRows .mrow").map(r => ({ n: r.querySelector('[data-f="n"]').value.trim(), p: r.querySelector('[data-f="p"]').value.trim(), a: r.querySelector('[data-f="a"]').value.trim() })).filter(r => r.n);
+  if (!doc) return msg(m, "اختار الطبيب.");
+  if (!date) return msg(m, "اختار اليوم.");
+  if (!rows.length) return msg(m, "اكتب اسم مراجع واحد على الأقل.");
+  const bad = rows.find(r => r.p && !/^(\+?964|0)?7\d{9}$/.test(r.p.replace(/[\s-]/g, "")));
+  if (bad) return msg(m, `رقم ${bad.n} مو صحيح. ` + ERR.BAD_PHONE);
+  btn.disabled = true;
+  const out = [], d = docById(doc);
+  for (const [i, r] of rows.entries()) {
+    btn.textContent = `جاري التثبيت ${i + 1} من ${rows.length}…`;
+    const { data, error } = await sb.rpc("book_appointment", { p_doctor: doc, p_date: date, p_name: r.n, p_phone: r.p || null, p_age: r.a ? +r.a.replace(/\D/g, "") : null, p_notes: null, p_reserved: $("#mResv").checked });
+    out.push(error ? { name: r.n, err: errText(error) } : data);
+    if (error && $("#mResv").checked && String(error.message).includes("RESERVED_FULL")) { $("#mResv").checked = false; const again = await sb.rpc("book_appointment", { p_doctor: doc, p_date: date, p_name: r.n, p_phone: r.p || null, p_age: r.a ? +r.a.replace(/\D/g, "") : null, p_notes: null, p_reserved: false }); if (!again.error) out[out.length - 1] = again.data; }
+  }
+  btn.disabled = false; btn.textContent = "ثبّت كل الحجوزات";
+  const ok = out.filter(o => !o.err).length;
+  $("#multiForm").classList.add("hidden");
+  $("#multiOut").innerHTML = `<div class="msg ${ok === out.length ? "ok" : "info"}">انحجز ${ok} من ${out.length} عند ${esc(d?.name || "")} · ${esc(dayLabel(date))}</div>
+    <div class="scroll"><table class="mout"><thead><tr><th>الرقم</th><th>الاسم</th><th>الوصل</th></tr></thead><tbody>
+    ${out.map(o => o.err ? `<tr><td>—</td><td>${esc(o.name)}</td><td class="muted">${esc(o.err)}</td></tr>` : `<tr><td class="num">${o.serial}</td><td>${esc(o.name)}${o.existing ? ' <span class="pill">محجوز قبل</span>' : ""}</td><td>${o.phone && S.settings.wa_staff !== false ? `<a class="btn wa-solid small" href="https://wa.me/${waNum(o.phone)}?text=${encodeURIComponent(waText(o))}" target="_blank" rel="noopener">واتساب</a>` : '<span class="muted">بدون رقم</span>'}</td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="actions"><button class="btn green" id="mAgain">حجز متعدد ثاني</button><button class="btn ghost" data-close>تم</button></div>`;
+  $("#multiOut").classList.remove("hidden");
+  $("#mAgain").addEventListener("click", () => openMulti(doc));
+  if (typeof reloadBookings === "function") reloadBookings();
+});
+
 /* ----- الأطباء ----- */
+const staffName = id => S.staff.find(s => s.user_id === id)?.full_name;
 function tabDoctors() {
-  const secName = id => S.staff.find(s => s.user_id === id)?.full_name || "—";
-  $("#tabBody").innerHTML = `<div class="bar"><div class="muted">الطبيب المربوط بسكرتيرة، حجوزاته تنزل بحسابها.</div><div style="flex:0 0 auto"><button class="btn green small" id="addDoc">+ إضافة طبيب</button></div></div>
-  <div class="card scroll"><table class="stack"><thead><tr><th></th><th>الاسم</th><th>القسم</th><th>السكرتيرة</th><th>أيام الدوام</th><th>الحد اليومي</th><th>الحالة</th><th></th></tr></thead><tbody>
-  ${S.docs.map(d => `<tr><td data-l=""><img src="${esc(photo(d))}" alt="" style="width:44px;height:50px;object-fit:cover;border-radius:999px 999px 8px 8px"></td><td data-l="الاسم"><b>${esc(d.name)}</b><div class="muted">${esc(d.specialty)}</div></td><td data-l="القسم">${esc(depName(d.department_id))}</td><td data-l="السكرتيرة">${esc(secName(d.secretary_id))}</td><td data-l="أيام الدوام">${d.work_days.length === 7 ? "كل يوم" : [6, 0, 1, 2, 3, 4, 5].filter(x => d.work_days.includes(x)).map(x => DAYN[x]).join("، ")}</td><td data-l="الحد اليومي">${d.daily_limit ?? "مفتوح"}</td><td data-l="الحالة">${d.active ? '<span class="pill done">ظاهر</span>' : '<span class="pill cancelled">مخفي</span>'}</td><td data-l=""><button class="btn ghost small" data-ed="${d.id}">تعديل</button></td></tr>`).join("")}
+  $("#tabBody").innerHTML = `<div class="bar"><div class="muted">تگدر تربط أكثر من موظف بنفس الطبيب، وكلهم يشوفون حجوزاته.</div><div style="flex:0 0 auto"><button class="btn green small" id="addDoc">+ إضافة طبيب</button></div></div>
+  <div class="card scroll"><table class="stack"><thead><tr><th></th><th>الاسم</th><th>القسم</th><th>الموظفين</th><th>أيام الدوام</th><th>الحد اليومي</th><th>الحالة</th><th></th></tr></thead><tbody>
+  ${S.docs.map(d => `<tr><td data-l=""><img src="${esc(photo(d))}" alt="" style="width:44px;height:50px;object-fit:cover;border-radius:999px 999px 8px 8px"></td><td data-l="الاسم"><b><span class="swatch" style="background:${esc(docColor(d))}"></span> ${esc(d.name)}</b><div class="muted">${esc(d.specialty)}</div></td><td data-l="القسم">${esc(depName(d.department_id))}</td><td data-l="الموظفين">${linkedUsers(d.id).map(staffName).filter(Boolean).map(esc).join("، ") || '<span class="muted">—</span>'}</td><td data-l="أيام الدوام">${d.work_days.length === 7 ? "كل يوم" : [6, 0, 1, 2, 3, 4, 5].filter(x => d.work_days.includes(x)).map(x => DAYN[x]).join("، ")}</td><td data-l="الحد اليومي">${d.daily_limit ?? "مفتوح"}</td><td data-l="الحالة">${d.active ? '<span class="pill done">ظاهر</span>' : '<span class="pill cancelled">مخفي</span>'}</td><td data-l=""><button class="btn ghost small" data-ed="${d.id}">تعديل</button></td></tr>`).join("")}
   </tbody></table></div>`;
   $("#addDoc").addEventListener("click", () => editDoc(null));
   $("#tabBody").addEventListener("click", e => { const b = e.target.closest("[data-ed]"); if (b) editDoc(+b.dataset.ed); });
 }
+async function setLinks(docId, users) {
+  const cur = S.links.filter(l => l.doctor_id === docId).map(l => l.user_id);
+  const add = users.filter(u => !cur.includes(u)), del = cur.filter(u => !users.includes(u));
+  if (add.length) { const { error } = await sb.from("doctor_staff").insert(add.map(u => ({ doctor_id: docId, user_id: u }))); if (error) throw error; }
+  if (del.length) { const { error } = await sb.from("doctor_staff").delete().eq("doctor_id", docId).in("user_id", del); if (error) throw error; }
+  S.links = S.links.filter(l => l.doctor_id !== docId).concat(users.map(u => ({ doctor_id: docId, user_id: u })));
+  const d = docById(docId);
+  if (d && d.secretary_id && !users.includes(d.secretary_id)) { await sb.from("clinic_doctors").update({ secretary_id: null }).eq("id", docId); d.secretary_id = null; }
+}
 function editDoc(id) {
-  const d = docById(id) || { name: "", specialty: "", details: "", hours_text: "السبت – الخميس: 3:30 العصر – 8 بالليل", work_days: [6, 0, 1, 2, 3, 4], daily_limit: null, sort: S.docs.length + 1, active: true, department_id: S.deps[0]?.id, secretary_id: null, photo_url: "" };
-  const secs = S.staff.filter(s => s.role === "secretary");
+  const d = docById(id) || { name: "", specialty: "", details: "", hours_text: "السبت – الخميس: 3:30 العصر – 8 بالليل", work_days: [6, 0, 1, 2, 3, 4], daily_limit: null, sort: S.docs.length + 1, active: true, department_id: S.deps[0]?.id, secretary_id: null, photo_url: "", color: PALETTE[S.docs.length % PALETTE.length] };
+  const staff = S.staff.filter(s => s.role !== "admin" && s.active), linked = id ? linkedUsers(id) : [];
+  const col = docColor(d);
   $("#editBody").innerHTML = `<h3>${id ? "تعديل طبيب" : "إضافة طبيب"}</h3><form id="docForm">
     <label>الاسم</label><input name="name" value="${esc(d.name)}" required maxlength="80">
     <div class="row2"><div><label>القسم</label><select name="department_id">${S.deps.map(p => `<option value="${p.id}" ${p.id === d.department_id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
@@ -385,10 +500,11 @@ function editDoc(id) {
     <label>تفاصيل الاختصاص</label><textarea name="details" maxlength="600">${esc(d.details || "")}</textarea>
     <label>الدوام (نص يظهر للناس)</label><input name="hours_text" value="${esc(d.hours_text || "")}" maxlength="120">
     <label>أيام الحجز</label><div class="checks">${[6, 0, 1, 2, 3, 4, 5].map(x => `<label><input type="checkbox" name="wd" value="${x}" ${d.work_days.includes(x) ? "checked" : ""}>${DAYN[x]}</label>`).join("")}</div>
-    <div class="row2"><div><label>السكرتيرة المسؤولة</label><select name="secretary_id"><option value="">بدون</option>${secs.map(s => `<option value="${s.user_id}" ${s.user_id === d.secretary_id ? "selected" : ""}>${esc(s.full_name)}</option>`).join("")}</select></div>
-    <div><label>الحد اليومي <span class="opt">(فارغ = مفتوح)</span></label><input name="daily_limit" inputmode="numeric" value="${d.daily_limit ?? ""}"></div></div>
-    <div class="row2"><div><label>الترتيب</label><input name="sort" inputmode="numeric" value="${d.sort}"></div>
-    <div><label>الظهور</label><select name="active"><option value="1" ${d.active ? "selected" : ""}>ظاهر للحجز</option><option value="0" ${!d.active ? "selected" : ""}>مخفي</option></select></div></div>
+    <label>الموظفين المسؤولين عن حجوزاته <span class="opt">(تگدر تختار أكثر من واحد)</span></label><div class="checks">${staff.length ? staff.map(s => `<label><input type="checkbox" name="st" value="${s.user_id}" ${linked.includes(s.user_id) ? "checked" : ""}>${esc(s.full_name)}</label>`).join("") : '<span class="muted">ماكو حسابات موظفين بعد.</span>'}</div>
+    <label>لون الطبيب بالطباعة</label><div class="colors">${[...new Set([col, ...PALETTE])].map(c => `<label><input type="radio" name="color" value="${c}" ${c === col ? "checked" : ""}><i style="background:${c}"></i></label>`).join("")}</div>
+    <div class="row2"><div><label>الحد اليومي <span class="opt">(فارغ = مفتوح)</span></label><input name="daily_limit" inputmode="numeric" value="${d.daily_limit ?? ""}"></div>
+    <div><label>الترتيب</label><input name="sort" inputmode="numeric" value="${d.sort}"></div></div>
+    <label>الظهور</label><select name="active"><option value="1" ${d.active ? "selected" : ""}>ظاهر للحجز</option><option value="0" ${!d.active ? "selected" : ""}>مخفي</option></select>
     <label>الصورة <span class="opt">(عمودية أفضل)</span></label><input type="file" name="photo" accept="image/*">
     <div id="docMsg"></div>
     <div class="actions"><button class="btn green" type="submit">حفظ</button>${id ? `<button class="btn ghost" type="button" id="delDoc">حذف</button>` : ""}<button class="btn ghost" type="button" data-close>إلغاء</button></div></form>`;
@@ -396,22 +512,24 @@ function editDoc(id) {
   $("#docForm").addEventListener("submit", async e => {
     e.preventDefault();
     const f = e.target, m = $("#docMsg"), fdat = new FormData(f);
-    const wd = fdat.getAll("wd").map(Number);
+    const wd = fdat.getAll("wd").map(Number), users = fdat.getAll("st");
     if (!wd.length) return msg(m, "اختار يوم دوام واحد على الأقل.");
-    const row = { name: f.name.value.trim(), department_id: +f.department_id.value, specialty: f.specialty.value.trim(), details: f.details.value.trim() || null, hours_text: f.hours_text.value.trim() || null, work_days: wd, secretary_id: f.secretary_id.value || null, daily_limit: f.daily_limit.value.trim() ? Math.max(1, +f.daily_limit.value) : null, sort: +f.sort.value || 0, active: f.active.value === "1" };
+    const row = { name: f.name.value.trim(), department_id: +f.department_id.value, specialty: f.specialty.value.trim(), details: f.details.value.trim() || null, hours_text: f.hours_text.value.trim() || null, work_days: wd, daily_limit: f.daily_limit.value.trim() ? Math.max(1, +f.daily_limit.value) : null, sort: +f.sort.value || 0, active: f.active.value === "1", color: fdat.get("color") || null };
     try {
       const file = f.photo.files[0];
       if (file) row.photo_url = await uploadPhoto(file);
-      const q = id ? sb.from("clinic_doctors").update(row).eq("id", id) : sb.from("clinic_doctors").insert(row);
-      const { error } = await q; if (error) throw error;
+      let docId = id;
+      if (id) { const { error } = await sb.from("clinic_doctors").update(row).eq("id", id); if (error) throw error; }
+      else { const { data, error } = await sb.from("clinic_doctors").insert(row).select("id").single(); if (error) throw error; docId = data.id; }
       const dc = await sb.from("clinic_doctors").select("*").order("sort"); S.docs = dc.data || S.docs;
+      await setLinks(docId, users);
       closeModal($("#editModal")); tabDoctors();
     } catch (err) { msg(m, "ما انحفظ: " + (err.message || "")); }
   });
   $("#delDoc")?.addEventListener("click", async () => {
     const { error } = await sb.from("clinic_doctors").delete().eq("id", id);
     if (error) return msg($("#docMsg"), "الطبيب عنده حجوزات مسجلة. خليه «مخفي» بدل الحذف.");
-    S.docs = S.docs.filter(x => x.id !== id); closeModal($("#editModal")); tabDoctors();
+    S.docs = S.docs.filter(x => x.id !== id); S.links = S.links.filter(l => l.doctor_id !== id); closeModal($("#editModal")); tabDoctors();
   });
 }
 async function uploadPhoto(file) {
@@ -430,10 +548,11 @@ async function uploadPhoto(file) {
 function tabStaff() {
   $("#tabBody").innerHTML = `<div class="card"><h3>إضافة موظف</h3><form id="stForm"><div class="row2">
     <div><label>الاسم</label><input name="full_name" required maxlength="60"></div>
-    <div><label>الصلاحية</label><select name="role"><option value="secretary">سكرتيرة</option><option value="admin">إدارة</option></select></div></div>
+    <div><label>الصلاحية</label><select name="role"><option value="secretary">استقبال / سكرتارية</option><option value="admin">إدارة</option></select></div></div>
     <div class="row2"><div><label>اسم المستخدم <span class="opt">(إنگليزي)</span></label><input name="username" dir="ltr" required></div>
     <div><label>كلمة السر <span class="opt">(8+)</span></label><input name="password" dir="ltr" required></div></div>
     <div id="stMsg"></div><button class="btn green" style="margin-top:12px" type="submit">إنشاء الحساب</button></form></div>
+    <p class="muted">كل موظف يشوف حجوزات الأطباء المربوطين بيه بس. الطبيب الواحد يگدر ينربط بأكثر من موظف. الإدارة تشوف الكل.</p>
     <div id="stList"></div>`;
   drawStaff();
   $("#stForm").addEventListener("submit", async e => {
@@ -446,16 +565,17 @@ function tabStaff() {
   });
 }
 function drawStaff() {
-  $("#stList").innerHTML = S.staff.map(s => `<div class="card"><div class="bar" style="margin:0;align-items:center"><div><b>${esc(s.full_name)}</b> <span class="muted" dir="ltr">@${esc(s.username)}</span> <span class="pill">${s.role === "admin" ? "إدارة" : "سكرتيرة"}</span> ${s.active ? "" : '<span class="pill cancelled">موقوف</span>'}</div>
+  $("#stList").innerHTML = S.staff.map(s => `<div class="card"><div class="bar" style="margin:0;align-items:center"><div><b>${esc(s.full_name)}</b> <span class="muted" dir="ltr">@${esc(s.username)}</span> <span class="pill">${s.role === "admin" ? "إدارة" : "استقبال"}</span> ${s.active ? "" : '<span class="pill cancelled">موقوف</span>'}</div>
     <div style="flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap">${s.user_id === S.profile.user_id ? '<span class="muted">(حسابك)</span>' : `<button class="btn ghost small" data-act="toggle" data-u="${s.user_id}">${s.active ? "إيقاف" : "تفعيل"}</button><button class="btn ghost small" data-act="pass" data-u="${s.user_id}">كلمة سر جديدة</button><button class="btn ghost small" data-act="del" data-u="${s.user_id}">حذف</button>`}</div></div>
-    ${s.role === "secretary" ? `<label>أطبائها</label><div class="checks">${S.docs.map(d => `<label><input type="checkbox" data-link="${d.id}" data-u="${s.user_id}" ${d.secretary_id === s.user_id ? "checked" : ""}>${esc(d.name)}${d.secretary_id && d.secretary_id !== s.user_id ? ` <span class="muted">(${esc(S.staff.find(x => x.user_id === d.secretary_id)?.full_name || "")})</span>` : ""}</label>`).join("")}</div>` : ""}</div>`).join("");
+    ${s.role !== "admin" ? `<label>أطباؤه</label><div class="checks">${S.docs.map(d => { const others = linkedUsers(d.id).filter(u => u !== s.user_id).map(staffName).filter(Boolean); return `<label><input type="checkbox" data-link="${d.id}" data-u="${s.user_id}" ${linkedUsers(d.id).includes(s.user_id) ? "checked" : ""}>${esc(d.name)}${others.length ? ` <span class="muted">(+ ${esc(others.join("، "))})</span>` : ""}</label>`; }).join("")}</div>` : ""}</div>`).join("");
 }
 document.addEventListener("change", async e => {
   const c = e.target.closest("[data-link]"); if (!c) return;
-  const id = +c.dataset.link, sec = c.checked ? c.dataset.u : null;
-  const { error } = await sb.from("clinic_doctors").update({ secretary_id: sec }).eq("id", id);
-  if (error) { c.checked = !c.checked; return alertBox("ما انحفظ الربط."); }
-  const d = docById(id); if (d) d.secretary_id = sec; drawStaff();
+  const id = +c.dataset.link, u = c.dataset.u;
+  const users = linkedUsers(id).filter(x => x !== u).concat(c.checked ? [u] : []);
+  c.disabled = true;
+  try { await setLinks(id, users); drawStaff(); }
+  catch { c.checked = !c.checked; c.disabled = false; alertBox("ما انحفظ الربط."); }
 });
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -468,10 +588,10 @@ document.addEventListener("click", async e => {
     openModal("#editModal");
     $("#pf").addEventListener("submit", async ev => { ev.preventDefault(); try { await fn({ action: "reset_password", user_id: u, password: ev.target.p.value }); msg($("#pm"), "تم التغيير.", "ok"); } catch (err) { msg($("#pm"), fnErr(err)); } });
   } else if (b.dataset.act === "del") {
-    $("#editBody").innerHTML = `<h3>حذف حساب ${esc(s.full_name)}؟</h3><p>الحساب ينحذف نهائياً وأطباؤه يصيرون بدون سكرتيرة. الحجوزات تبقى.</p><div class="actions"><button class="btn blue" id="yesDel">نعم، احذف</button><button class="btn ghost" data-close>إلغاء</button></div><div id="dm"></div>`;
+    $("#editBody").innerHTML = `<h3>حذف حساب ${esc(s.full_name)}؟</h3><p>الحساب ينحذف نهائياً وينفك ربطه بالأطباء. الحجوزات تبقى.</p><div class="actions"><button class="btn blue" id="yesDel">نعم، احذف</button><button class="btn ghost" data-close>إلغاء</button></div><div id="dm"></div>`;
     openModal("#editModal");
     $("#yesDel").addEventListener("click", async () => {
-      try { await fn({ action: "delete", user_id: u }); S.staff = S.staff.filter(x => x.user_id !== u); S.docs.forEach(d => { if (d.secretary_id === u) d.secretary_id = null; }); closeModal($("#editModal")); drawStaff(); }
+      try { await fn({ action: "delete", user_id: u }); S.staff = S.staff.filter(x => x.user_id !== u); S.links = S.links.filter(l => l.user_id !== u); S.docs.forEach(d => { if (d.secretary_id === u) d.secretary_id = null; }); closeModal($("#editModal")); drawStaff(); }
       catch (err) { msg($("#dm"), fnErr(err)); }
     });
   }
@@ -499,24 +619,67 @@ function tabDeps() {
 }
 
 /* ----- الإعدادات ----- */
+const SECTIONS = [["services", "الخدمات"], ["prices", "الأسعار"], ["about", "عن المجمع والدوام"], ["tips", "النصائح الصحية"], ["gallery", "الصور"], ["contact", "التواصل"]];
+const tg = (name, title, hint, on) => `<label class="tg"><span><b>${title}</b>${hint ? `<small>${hint}</small>` : ""}</span><input type="checkbox" name="${name}" ${on ? "checked" : ""}></label>`;
 function tabSettings() {
-  const s = S.settings;
-  $("#tabBody").innerHTML = `<div class="card"><h3>إعدادات الحجز</h3><form id="cfForm">
-    <label>الحجز الإلكتروني</label><select name="open"><option value="1" ${s.booking_open ? "selected" : ""}>مفتوح</option><option value="0" ${!s.booking_open ? "selected" : ""}>متوقف</option></select>
-    <div class="row2"><div><label>كم يوم قدّام يگدر الشخص يحجز</label><input name="days" inputmode="numeric" value="${s.days_ahead}"></div>
-    <div><label>أرقام محجوزة للاستقبال</label><input name="rs" inputmode="numeric" value="${s.reserved_slots ?? 3}"></div></div>
-    <p class="muted">حجز الناس من الموقع يبدي من الرقم اللي بعدها. الأرقام المحجوزة تنطيها السكرتيرة من «+ حجز».</p>
-    <div class="row2"><div><label>آخر وقت لحجز نفس اليوم</label><input type="time" name="cw" value="${String(s.cutoff_weekday).slice(0, 5)}"></div>
-    <div><label>آخر وقت يوم الجمعة</label><input type="time" name="cf" value="${String(s.cutoff_friday).slice(0, 5)}"></div></div>
-    <label>تنبيه يظهر بأعلى صفحة الحجز <span class="opt">(اختياري)</span></label><input name="notice" maxlength="300" value="${esc(s.notice || "")}">
-    <div id="cfMsg"></div><button class="btn green" style="margin-top:12px">حفظ</button></form>
-    <p class="muted">رابط صفحة الحجز للناس: <span dir="ltr">${esc(location.origin + location.pathname)}</span><br>رابط دخول الموظفين: <span dir="ltr">${esc(location.origin + location.pathname)}#staff</span></p></div>`;
+  const s = S.settings, site = s.site || {};
+  $("#tabBody").innerHTML = `<form id="cfForm"><div class="setgrid">
+    <div class="card"><h3>الحجز</h3>
+      ${tg("open", "الحجز الإلكتروني مفتوح", "إذا تطفيه، الناس ما يگدرون يحجزون من الموقع، والاستقبال يبقى يگدر.", s.booking_open)}
+      <div class="row2"><div><label>كم يوم قدّام يگدر الشخص يحجز</label><input name="days" inputmode="numeric" value="${s.days_ahead}"></div>
+      <div><label>أرقام محجوزة للاستقبال</label><input name="rs" inputmode="numeric" value="${s.reserved_slots ?? 3}"></div></div>
+      <p class="muted">حجز الناس يبدي من الرقم اللي بعد الأرقام المحجوزة.</p>
+      <div class="row2"><div><label>آخر وقت لحجز نفس اليوم</label><input type="time" name="cw" value="${String(s.cutoff_weekday).slice(0, 5)}"></div>
+      <div><label>آخر وقت يوم الجمعة</label><input type="time" name="cf" value="${String(s.cutoff_friday).slice(0, 5)}"></div></div>
+      <label>تنبيه يظهر بأعلى الصفحة <span class="opt">(اختياري)</span></label><input name="notice" maxlength="300" value="${esc(s.notice || "")}">
+    </div>
+    <div class="card"><h3>فورم الحجز</h3>
+      ${tg("phone_required", "رقم الموبايل إجباري للناس", "حتى تنخزن أرقام المراجعين ويوصلهم الوصل. الاستقبال يگدر يحجز بدون رقم.", s.phone_required)}
+      ${tg("age_required", "العمر إجباري للناس", "", s.age_required)}
+      ${tg("block_duplicate", "منع تكرار الحجز", "نفس الرقم (أو نفس الاسم بدون رقم) لنفس الطبيب ونفس اليوم يرجعله رقمه القديم بدل حجز جديد.", s.block_duplicate)}
+      ${tg("staff_multi", "الحجز المتعدد للموظفين", "زر «+ حجز متعدد» يثبّت أكثر من مراجع لنفس الطبيب مرة وحدة.", s.staff_multi)}
+    </div>
+    <div class="card"><h3>الوصل والواتساب</h3>
+      ${tg("wa_staff", "زر إرسال الوصل لواتساب المراجع", "بعد حجز الاستقبال يطلع زر يفتح محادثة المراجع والوصل مكتوب، بس دوس إرسال.", s.wa_staff)}
+      ${tg("wa_auto", "افتح الواتساب تلقائياً بعد حجز الاستقبال", "بعض المتصفحات تمنع الفتح التلقائي، وقتها يبقى الزر.", s.wa_auto)}
+      ${tg("wa_public", "زر «احفظ الوصل بالواتساب» للناس", "يفتح محادثة المجمع والوصل مكتوب. لما يرسله، الوصل يبقى عنده ورقمه يوصلكم.", s.wa_public)}
+      <label>نص رسالة الوصل <span class="opt">({الرقم} {الاسم} {الطبيب} {اليوم} {الرمز} {الدوام} {الرابط})</span></label>
+      <textarea name="wa_template" rows="7" maxlength="900">${esc(s.wa_template || WA_DEFAULT)}</textarea>
+      <label>سطر أسفل الوصل <span class="opt">(فارغ = العنوان)</span></label><input name="ticket_note" maxlength="120" value="${esc(s.ticket_note || "")}">
+    </div>
+    <div class="card"><h3>أقسام الموقع</h3>
+      ${SECTIONS.map(([k, t]) => tg("sec_" + k, t, "", site[k] !== false)).join("")}
+      ${tg("show_lab_prices", "أسعار تحاليل المختبر", "تظهر بقسم الأسعار حسب التصنيف.", s.show_lab_prices)}
+    </div>
+  </div>
+  <div id="cfMsg"></div><button class="btn green" style="margin-top:14px;min-width:200px">حفظ الإعدادات</button></form>
+  <div class="setgrid" style="margin-top:16px">
+    <div class="card"><h3>أرقام المراجعين</h3><p class="muted">نزّل أرقام اللي حجزوا كملف جهات اتصال (Google Contacts) باسم «مراجع - الرقم».</p>
+      <div class="row2"><div><label>من</label><input type="date" id="exFrom" value="${addDays(S.today, -30)}"></div><div><label>إلى</label><input type="date" id="exTo" value="${S.today}"></div></div>
+      <div id="exMsg"></div><button class="btn blue" style="margin-top:12px" id="exBtn">تنزيل الأرقام CSV</button></div>
+    <div class="card"><h3>الروابط</h3><p class="muted">صفحة الحجز للناس:<br><span dir="ltr">${esc(location.origin + location.pathname)}</span><br><br>دخول الموظفين:<br><span dir="ltr">${esc(location.origin + location.pathname)}#staff</span></p></div>
+  </div>`;
   $("#cfForm").addEventListener("submit", async e => {
     e.preventDefault(); const f = e.target;
-    const row = { booking_open: f.open.value === "1", days_ahead: Math.min(60, Math.max(0, +f.days.value || 0)), cutoff_weekday: f.cw.value, cutoff_friday: f.cf.value, notice: f.notice.value.trim() || null, reserved_slots: Math.min(20, Math.max(0, +f.rs.value || 0)) };
+    const site = Object.fromEntries(SECTIONS.map(([k]) => [k, f["sec_" + k].checked]));
+    const tpl = f.wa_template.value.trim();
+    const row = { booking_open: f.open.checked, days_ahead: Math.min(60, Math.max(0, +f.days.value || 0)), cutoff_weekday: f.cw.value, cutoff_friday: f.cf.value, notice: f.notice.value.trim() || null, reserved_slots: Math.min(20, Math.max(0, +f.rs.value || 0)),
+      phone_required: f.phone_required.checked, age_required: f.age_required.checked, block_duplicate: f.block_duplicate.checked, staff_multi: f.staff_multi.checked,
+      wa_staff: f.wa_staff.checked, wa_auto: f.wa_auto.checked, wa_public: f.wa_public.checked, wa_template: tpl && tpl !== WA_DEFAULT ? tpl : null, ticket_note: f.ticket_note.value.trim() || null,
+      show_lab_prices: f.show_lab_prices.checked, site };
     const { error } = await sb.from("clinic_settings").update(row).eq("id", 1);
-    if (error) return msg($("#cfMsg"), "ما انحفظ.");
+    if (error) return msg($("#cfMsg"), "ما انحفظ: " + error.message);
     Object.assign(S.settings, row); msg($("#cfMsg"), "انحفظت الإعدادات.", "ok");
+  });
+  $("#exBtn").addEventListener("click", async () => {
+    const { data, error } = await sb.from("appointments").select("patient_name,phone,appt_date").gte("appt_date", $("#exFrom").value).lte("appt_date", $("#exTo").value).not("phone", "is", null).order("appt_date");
+    if (error) return msg($("#exMsg"), "ما گدرت أجيب الأرقام.");
+    const seen = new Map(); data.forEach(r => { if (!seen.has(r.phone)) seen.set(r.phone, r); });
+    if (!seen.size) return msg($("#exMsg"), "ماكو أرقام بهالفترة.", "info");
+    const q = v => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = "﻿Name,Phone 1 - Type,Phone 1 - Value,Notes\n" + [...seen.values()].map(r => [q("مراجع - " + r.phone), "Mobile", q("+964" + r.phone.slice(1)), q(r.patient_name + " · أول حجز " + r.appt_date)].join(",")).join("\n");
+    download(new Blob([csv], { type: "text/csv;charset=utf-8" }), `ارقام-المراجعين-${$("#exFrom").value}-${$("#exTo").value}.csv`);
+    msg($("#exMsg"), `انزل ${seen.size} رقم.`, "ok");
   });
 }
 
@@ -542,5 +705,5 @@ window.addEventListener("hashchange", route);
   route();
 })();
 /* واجهة صغيرة لملف site.js (أقسام موقع المجمع) */
-window.SAMA_APP = { openBook: id => openBook(id || null), docs: () => S.docs, ready: () => !!S.settings };
+window.SAMA_APP = { openBook: id => openBook(id || null), docs: () => S.docs, ready: () => !!S.settings, settings: () => S.settings };
 }

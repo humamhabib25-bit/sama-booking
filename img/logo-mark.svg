@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-58 -58 116 116" role="img" aria-label="شعار مجمع سما الدير التخصصي">
+<defs><path id="d" d="M0,-62 C14,-40 38,-14 38,12 A38,38 0 1 1 -38,12 C-38,-14 -14,-40 0,-62 Z"/><clipPath id="ca"><use href="#d" transform="translate(-15,-17) rotate(60) scale(0.75)"/></clipPath></defs>
+<use href="#d" transform="translate(-15,-17) rotate(60) scale(0.75)" fill="#1565c0"/>
+<use href="#d" transform="translate(15,17) rotate(240) scale(0.75)" fill="#1f8a4c"/>
+<g clip-path="url(#ca)"><use href="#d" transform="translate(15,17) rotate(240) scale(0.75)" fill="#85CED1"/></g>
+</svg>

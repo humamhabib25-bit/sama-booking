@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مجمع سما الدير التخصصي | احجز موعدك</title>
 <meta name="description" content="مجمع سما الدير التخصصي بالدير، البصرة: عيادات اختصاص ومختبر وسونار وصيدلية وأسنان. احجز موعدك أونلاين وخذ رقمك فوراً.">
-<meta name="theme-color" content="#0d47a1">
+<meta name="theme-color" content="#0b2e63">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="مجمع سما الدير التخصصي">
 <meta property="og:title" content="احجز موعدك - مجمع سما الدير التخصصي">
@@ -16,21 +16,26 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ar_IQ">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="icon" href="img/favicon-192.png">
+<link rel="apple-touch-icon" href="img/favicon-192.png">
+<link rel="preload" as="image" href="img/banner.webp">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
 <header class="top">
   <div class="wrap">
-    <img src="img/logo.png" alt="شعار المجمع">
-    <div><h1>مجمع سما الدير التخصصي</h1><small>قضاء الدير - شارع المستشفى · 07770021007</small></div>
+    <a class="brand" href="#" aria-label="مجمع سما الدير التخصصي">
+      <img src="img/logo-mark.svg" alt="" width="44" height="44">
+      <span><b>مجمع سما الدير</b><small>التخصصي · الدير، البصرة</small></span>
+    </a>
+    <a class="callbtn" id="topCall" href="tel:07770021007" dir="ltr">0777 002 1007</a>
     <a class="staffbtn" id="staffLink" href="#staff">الموظفين</a>
   </div>
 </header>
 <nav class="snav" id="snav" aria-label="أقسام الموقع">
   <div class="wrap">
-    <a href="#top-book" data-go="hero">الحجز</a>
+    <a href="#hero" data-go="hero">الحجز</a>
     <a href="#doctors" data-go="doctors">الأطباء</a>
     <a href="#services" data-go="services">الخدمات</a>
     <a href="#prices" data-go="prices">الأسعار</a>
@@ -43,24 +48,24 @@
 
 <!-- ================= PUBLIC ================= -->
 <main id="publicView">
-  <section class="hero" id="hero">
-    <div class="wrap herogrid">
-      <div class="herotext">
-        <div id="notice" class="notice hidden"></div>
-        <span class="kicker">وجودك ويانا يهمنا</span>
-        <h2>احجز موعدك من بيتك</h2>
-        <p>اختار الطبيب واليوم، وخذ رقم حجزك فوراً. احتفظ بالوصل وراويه للاستقبال وقت تجي.</p>
-        <div class="herobtns">
-          <button class="btn light" id="openBook">احجز موعد</button>
-          <a class="btn outline" id="heroWa" href="#" target="_blank" rel="noopener">اسأل على واتساب</a>
-        </div>
-        <ul class="facts">
-          <li><b>7</b><span>عيادات اختصاص</span></li>
-          <li><b>3:30</b><span>الدوام من العصر</span></li>
-          <li><b>مختبر</b><span>وسونار وصيدلية</span></li>
-        </ul>
+  <section class="banner" id="hero">
+    <img class="banner-img" src="img/banner.webp" alt="واجهة مجمع سما الدير التخصصي بشارع المستشفى" fetchpriority="high">
+    <div class="banner-shade"></div>
+    <img class="banner-mark" src="img/logo-mark.svg" alt="" aria-hidden="true">
+    <div class="wrap banner-in">
+      <div id="notice" class="notice hidden"></div>
+      <span class="kicker"><i class="dots"></i>وجودك ويانا يهمنا</span>
+      <h2>احجز موعدك<br><em>من بيتك</em></h2>
+      <p>اختار الطبيب واليوم، وخذ رقم حجزك فوراً. وتعال على دورك بدون انتظار طويل.</p>
+      <div class="herobtns">
+        <button class="btn green lg" id="openBook">احجز موعد</button>
+        <a class="btn glass lg" id="heroWa" href="#" target="_blank" rel="noopener">اسأل على واتساب</a>
       </div>
-      <figure class="heroimg"><img src="img/hero-aerial.webp" alt="بناية مجمع سما الدير التخصصي من الجو" fetchpriority="high"></figure>
+      <ul class="facts">
+        <li><b>7</b><span>عيادات اختصاص</span></li>
+        <li><b>3:30</b><span>الدوام من العصر</span></li>
+        <li><b>مختبر</b><span>وسونار وصيدلية</span></li>
+      </ul>
     </div>
   </section>
 
@@ -68,25 +73,30 @@
     <div class="docs" id="docs"><div class="doc empty" id="docsLoading">جاري تحميل الأطباء…</div></div>
   </section>
 
-  <section class="sec" id="services">
+  <section class="sec" id="services" data-sec="services">
     <div class="wrap">
       <div class="sechead"><span class="eyebrow">الخدمات</span><h2>كل اللي تحتاجه بزيارة وحدة</h2></div>
       <div class="svcs" id="svcs"></div>
     </div>
   </section>
 
-  <section class="sec alt" id="prices">
+  <section class="sec alt" id="prices" data-sec="prices">
     <div class="wrap">
       <div class="sechead"><span class="eyebrow">الأسعار</span><h2>تعرف السعر قبل لا تجي</h2></div>
       <div class="fees" id="fees"></div>
-      <h3 class="subh">باقات التحاليل</h3>
-      <p class="muted" id="pkgNote"></p>
-      <div class="pkgs" id="pkgs"></div>
+      <div id="labBox">
+        <div class="labhead">
+          <div><h3 class="subh">أسعار تحاليل المختبر</h3><p class="muted">الأسعار الرسمية للمختبر، مرتبة حسب نوع التحليل.</p></div>
+          <input id="labQ" type="search" placeholder="ابحث عن تحليل… مثلاً CBC أو سكر" aria-label="بحث عن تحليل" dir="auto">
+        </div>
+        <div class="labcats" id="labCats"></div>
+        <div id="labList"></div>
+      </div>
       <p class="muted small">الأسعار بالدينار العراقي، وممكن تتغير. للتأكد اسأل على الواتساب.</p>
     </div>
   </section>
 
-  <section class="sec" id="about">
+  <section class="sec" id="about" data-sec="about">
     <div class="wrap aboutgrid">
       <div>
         <div class="sechead"><span class="eyebrow">عن المجمع</span><h2 id="aboutTitle"></h2></div>
@@ -96,12 +106,11 @@
       <div class="card hours">
         <h3>أوقات الدوام</h3>
         <div id="hours"></div>
-        <p class="muted small">المجمع مو طوارئ. بالحالات الطارئة روح لأقرب طوارئ مستشفى.</p>
       </div>
     </div>
   </section>
 
-  <section class="sec alt" id="tips">
+  <section class="sec alt" id="tips" data-sec="tips">
     <div class="wrap">
       <div class="sechead"><span class="eyebrow">نصائح صحية</span><h2>معلومة تنفعك قبل لا تحتاجنا</h2></div>
       <div class="tips" id="tipsList"></div>
@@ -109,14 +118,15 @@
     </div>
   </section>
 
-  <section class="sec" id="gallery">
+  <section class="sec" id="gallery" data-sec="gallery">
     <div class="wrap">
       <div class="sechead"><span class="eyebrow">صور</span><h2>جولة بالمجمع</h2></div>
       <div class="gal" id="gal"></div>
     </div>
   </section>
 
-  <section class="sec contact" id="contact">
+  <section class="sec contact" id="contact" data-sec="contact">
+    <img class="contact-mark" src="img/logo-mark.svg" alt="" aria-hidden="true">
     <div class="wrap contactgrid">
       <div>
         <div class="sechead"><span class="eyebrow">التواصل</span><h2>نستقبلك بالدير، شارع المستشفى</h2></div>
@@ -124,8 +134,8 @@
         <div class="cbtns">
           <a class="btn green" id="cWa" href="#" target="_blank" rel="noopener">واتساب</a>
           <a class="btn light" id="cCall" href="#">اتصال</a>
-          <a class="btn outline" id="cMap" href="#" target="_blank" rel="noopener">الموقع على الخريطة</a>
-          <a class="btn outline" id="cIg" href="#" target="_blank" rel="noopener">انستگرام</a>
+          <a class="btn glass" id="cMap" href="#" target="_blank" rel="noopener">الموقع على الخريطة</a>
+          <a class="btn glass" id="cIg" href="#" target="_blank" rel="noopener">انستگرام</a>
         </div>
       </div>
       <div class="cbook">
@@ -138,12 +148,12 @@
 
   <footer class="foot">
     <div class="wrap">
-      <img src="img/logo.png" alt="">
+      <img src="img/logo-badge.png" alt="" width="44" height="44">
       <div><b>مجمع سما الدير التخصصي</b><span>قضاء الدير - شارع المستشفى، البصرة · 07770021007</span></div>
     </div>
   </footer>
 
-  <div class="mbar" id="mbar"><button class="btn green" id="openBook2">احجز موعد</button><a class="btn wa" id="mWa" href="#" target="_blank" rel="noopener" aria-label="واتساب">واتساب</a></div>
+  <div class="mbar" id="mbar"><button class="btn green" id="openBook2">احجز موعد</button><a class="btn wa" id="mWa" href="#" target="_blank" rel="noopener">واتساب</a></div>
 </main>
 
 <!-- booking modal -->
@@ -163,8 +173,8 @@
       <label for="fName">الاسم الثلاثي للمراجع</label>
       <input id="fName" autocomplete="name" maxlength="80" required>
       <div class="row2">
-        <div><label for="fPhone">رقم الموبايل <span class="opt">(اختياري)</span></label><input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXXX" maxlength="16" dir="ltr"></div>
-        <div><label for="fAge">العمر <span class="opt">(اختياري)</span></label><input id="fAge" inputmode="numeric" maxlength="3"></div>
+        <div><label for="fPhone">رقم الموبايل <span class="opt" id="phoneOpt">(اختياري)</span></label><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXXX" maxlength="16" dir="ltr"></div>
+        <div><label for="fAge">العمر <span class="opt" id="ageOpt">(اختياري)</span></label><input id="fAge" inputmode="numeric" maxlength="3"></div>
       </div>
       <label for="fNotes">ملاحظة <span class="opt">(اختياري)</span></label>
       <textarea id="fNotes" maxlength="300" placeholder="مثلاً: مراجعة، أو أول زيارة"></textarea>
@@ -175,20 +185,41 @@
   </div>
 </div>
 
+<!-- multi booking modal (staff) -->
+<div class="modal hidden" id="multiModal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet wide">
+    <button class="x" data-close aria-label="إغلاق">×</button>
+    <h3 id="mTitle">حجز متعدد لنفس الطبيب</h3>
+    <form id="multiForm" novalidate>
+      <div class="row2">
+        <div><label for="mDoc">الطبيب</label><select id="mDoc"></select></div>
+        <div><label for="mDate">اليوم</label><input type="date" id="mDate"></div>
+      </div>
+      <div class="mrows" id="mRows"></div>
+      <div class="mtools"><button type="button" class="btn ghost small" id="mAddRow">+ سطر جديد</button><label class="chk"><input type="checkbox" id="mResv"> <span>استخدم الأرقام المحجوزة للاستقبال أولاً</span></label></div>
+      <div id="multiMsg"></div>
+      <button class="btn green" style="width:100%;margin-top:12px" id="multiBtn" type="submit">ثبّت كل الحجوزات</button>
+    </form>
+    <div id="multiOut" class="hidden"></div>
+  </div>
+</div>
+
 <!-- ticket modal -->
 <div class="modal hidden" id="ticketModal" role="dialog" aria-modal="true" aria-labelledby="tTitle">
   <div class="sheet">
     <button class="x" data-close aria-label="إغلاق">×</button>
     <h3 id="tTitle">تم الحجز ✓</h3>
     <div id="tMsg"></div>
+    <div class="tsum" id="tSum"></div>
     <canvas id="ticket" width="1080" height="1350" class="ticketprev" aria-label="وصل الحجز"></canvas>
     <div class="actions">
+      <a class="btn wa-solid hidden" id="tWa" href="#" target="_blank" rel="noopener">إرسال الوصل على واتساب</a>
       <button class="btn green" id="savePng">حفظ كصورة</button>
       <button class="btn blue" id="savePdf">حفظ PDF</button>
-      <button class="btn ghost" id="shareT">مشاركة</button>
+      <button class="btn ghost" id="shareT">مشاركة الصورة</button>
       <button class="btn ghost" data-close>حجز جديد</button>
     </div>
-    <p class="muted">احتفظ بالوصل. إذا ضاع، احجز مرة ثانية بنفس الاسم (ونفس رقم الموبايل إذا كتبته) لنفس الطبيب واليوم، ويطلعلك نفس الرقم.</p>
+    <p class="muted" id="tFoot">احتفظ بالوصل. إذا ضاع، احجز مرة ثانية بنفس الاسم ونفس رقم الموبايل لنفس الطبيب واليوم، ويطلعلك نفس الرقم.</p>
   </div>
 </div>
 
@@ -224,11 +255,12 @@
         <div><b id="whoName"></b> <span class="muted" id="whoRole"></span></div>
         <div style="flex:0 0 auto;display:flex;gap:8px"><a class="btn ghost small" href="#">صفحة الحجز</a><button class="btn ghost small" id="logout">خروج</button></div>
       </div>
-      <div class="tabs" id="tabs"></div>
+      <div class="tabs noprint" id="tabs"></div>
       <div id="tabBody"></div>
     </div>
   </div>
 </main>
+<div id="printArea" class="printonly"></div>
 
 <div class="modal hidden" id="editModal" role="dialog" aria-modal="true">
   <div class="sheet"><button class="x" data-close aria-label="إغلاق">×</button><div id="editBody"></div></div>
@@ -236,9 +268,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="config.js?v=6"></script>
-<script src="content.js?v=6"></script>
-<script src="app.js?v=6"></script>
-<script src="site.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="content.js?v=7"></script>
+<script src="lab-prices.js?v=7"></script>
+<script src="app.js?v=7"></script>
+<script src="site.js?v=7"></script>
 </body>
 </html>
