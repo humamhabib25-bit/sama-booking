@@ -459,8 +459,8 @@
         '<label class="f"><span>الساعة المفضلة للمراجع</span><div class="slotgrid">' + slots.map(function (t) { return '<button class="' + (pm.time === t ? 'on' : '') + '" data-pm="time" data-v="' + t + '"><b>' + E.fmtTime(t) + '</b></button>'; }).join('') + '</div>' +
         '<div class="hint">إذا الساعة ممتلئة بيوم معين، يختار النظام أقرب ساعة فارغة بنفس اليوم ويأشرها بالمعاينة.</div></label>' +
         '<div class="card" style="background:#f8fbfe;box-shadow:none;margin-bottom:12px"><h3 style="font-size:15px">' + ic('money') + ' الحساب</h3><div class="grid g2" style="gap:0 12px">' +
-        '<label class="f"><span>سعر الجلسة (د.ع)</span><input class="in" type="number" min="0" step="1000" id="pmPrice" value="' + pm.price + '"' + (isMgr() ? '' : ' readonly') + '></label>' +
-        '<label class="f"><span>إجمالي الخطة (د.ع)</span><input class="in" type="number" min="0" step="1000" id="pmTotalPrice" value="' + total() + '"' + (isMgr() ? '' : ' readonly') + '><div class="hint">' + (isMgr() ? 'تگدر تعدله حتى تسوي خصم للباقة' : 'تعديل السعر للإدارة') + '</div></label></div>' +
+        '<label class="f"><span>سعر الجلسة (د.ع)</span><input class="in" type="number" min="0" step="1000" id="pmPrice" value="' + pm.price + '" inputmode="numeric"></label>' +
+        '<label class="f"><span>إجمالي الخطة (د.ع)</span><input class="in" type="number" min="0" step="1000" id="pmTotalPrice" value="' + total() + '" inputmode="numeric"><div class="hint">يتحسب تلقائياً، وتگدر تعدله إذا أكو خصم للباقة</div></label></div>' +
         '<div class="seg">' + [['none', 'آجل (بدون دفع)'], ['part', 'عربون / دفعة'], ['full', 'دفع كامل']].map(function (x) { return '<button class="' + (pm.payMode === x[0] ? 'on' : '') + '" data-pm="pay" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
         (pm.payMode === 'part' ? '<label class="f" style="margin-top:10px"><span>المبلغ المدفوع</span><input class="in" type="number" min="0" step="1000" id="pmPaid" value="' + pm.paid + '"></label>' : '') + '</div>' +
         '<label class="f"><span>ملاحظات / البروتوكول</span><textarea class="in" id="pmNotes" maxlength="500">' + esc(pm.notes) + '</textarea></label>' +
@@ -700,9 +700,12 @@
     var w = openModal('<div class="small muted" style="margin-bottom:6px">حالة الخطة</div><div class="row">' +
       [['ACTIVE', 'نشطة', 'green'], ['SUSPENDED', 'تعليق', 'ghost'], ['CANCELLED', 'إلغاء الخطة', 'red']].map(function (x) { return '<button class="btn ' + x[2] + ' sm" data-ps="' + x[0] + '"' + (pl.status === x[0] ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="small muted" style="margin-top:10px">إلغاء الخطة يلغي جلساتها الجاية ويفرّغ أماكنها بالجدول.</div>' +
-      '<label class="f" style="margin-top:12px"><span>ملاحظات الخطة</span><textarea class="in" id="pmN" maxlength="500">' + esc(pl.notes) + '</textarea></label>' +
+      '<div class="grid g2" style="gap:0 12px;margin-top:12px"><label class="f"><span>سعر الجلسة (د.ع)</span><input class="in" type="number" min="0" inputmode="numeric" id="pmPPS" value="' + pl.price_per_session + '"></label>' +
+      '<label class="f"><span>إجمالي الخطة (د.ع)</span><input class="in" type="number" min="0" inputmode="numeric" id="pmTP" value="' + pl.total_price + '"><div class="hint">المدفوع لحد الآن ' + money(pl.paid_amount) + '</div></label></div>' +
+      '<label class="f"><span>ملاحظات الخطة</span><textarea class="in" id="pmN" maxlength="500">' + esc(pl.notes) + '</textarea></label>' +
       (isMgr() ? '<button class="btn red sm" data-ps="DELETE">حذف الخطة نهائياً</button>' : ''),
-      { title: 'خيارات الخطة', nofocus: true, foot: '<button class="btn ghost" data-close>إغلاق</button><button class="btn green" id="pmSave">حفظ الملاحظات</button>' });
+      { title: 'خيارات الخطة', nofocus: true, foot: '<button class="btn ghost" data-close>إغلاق</button><button class="btn green" id="pmSave">حفظ السعر والملاحظات</button>' });
+    w.querySelector('#pmPPS').addEventListener('input', function () { w.querySelector('#pmTP').value = (+this.value || 0) * pl.total_sessions; });
     w.addEventListener('click', async function (e) {
       var b = e.target.closest('[data-ps]'); if (!b) return;
       var st = b.dataset.ps, r;
@@ -720,7 +723,9 @@
       closeModal(w); toast('تم'); closeDrawer(); refresh();
     });
     w.querySelector('#pmSave').onclick = async function () {
-      var r = await sb.from('rehab_plans').update({ notes: w.querySelector('#pmN').value.trim() || null }).eq('id', planId);
+      var pps = Math.max(0, Math.round(+w.querySelector('#pmPPS').value || 0)), tp = Math.max(0, Math.round(+w.querySelector('#pmTP').value || 0));
+      if (tp < pl.paid_amount) return toast('الإجمالي ما يصير أقل من المدفوع (' + money(pl.paid_amount) + ')', true);
+      var r = await sb.from('rehab_plans').update({ notes: w.querySelector('#pmN').value.trim() || null, price_per_session: pps, total_price: tp }).eq('id', planId);
       if (r.error) return toast(errMsg(r.error), true); closeModal(w); toast('تم الحفظ'); refresh();
     };
   }
@@ -825,7 +830,7 @@
       '<label class="f"><span>إلى</span><input class="in" type="time" name="break_end" value="' + tv('break_end') + '"></label>' +
       '<label class="f"><span>مدة الجلسة (دقيقة)</span><input class="in" type="number" min="10" max="240" name="slot_minutes" value="' + st.slot_minutes + '"></label>' +
       '<label class="f"><span>مراجعين بنفس الساعة</span><input class="in" type="number" min="1" max="50" name="slot_capacity" value="' + st.slot_capacity + '"><div class="hint">عدد الأسرّة / الأخصائيين بنفس الوقت</div></label>' +
-      '<label class="f"><span>السعة اليومية</span><input class="in" type="number" min="0" max="500" name="daily_capacity" value="' + st.daily_capacity + '"></label>' +
+      '<label class="f"><span>السعة اليومية</span><input class="in" type="number" min="0" max="500" name="daily_capacity" value="' + st.daily_capacity + '"><div class="hint">0 = بدون حد يومي (السعة حسب أوقات الجلسات)</div></label>' +
       '<label class="f"><span>سعر الجلسة الافتراضي</span><input class="in" type="number" min="0" step="1000" name="default_price" value="' + st.default_price + '"></label></div>' +
       '<label class="f"><span>أيام الدوام</span><div class="seg" id="wdSeg">' + [6, 0, 1, 2, 3, 4, 5].map(function (d) { return '<button type="button" class="' + (st.work_days.indexOf(d) >= 0 ? 'on' : '') + '" data-wd="' + d + '">' + E.DAYS[d] + '</button>'; }).join('') + '</div></label>' +
       '<div class="small muted">أوقات الجلسات الحالية (' + slots.length + '): ' + slots.map(E.fmtTime).join(' · ') + '</div>' +
@@ -953,7 +958,8 @@
     if (e.target.id !== 'stForm') return; e.preventDefault();
     var fd = new FormData(e.target), o = {};
     fd.forEach(function (v, k) { o[k] = String(v).trim(); });
-    ['slot_minutes', 'slot_capacity', 'daily_capacity', 'default_price'].forEach(function (k) { o[k] = +o[k]; });
+    ['slot_minutes', 'slot_capacity', 'daily_capacity', 'default_price'].forEach(function (k) { o[k] = Math.max(0, Math.round(+o[k] || 0)); });
+    if (o.slot_capacity < 1) o.slot_capacity = 1; if (o.slot_minutes < 10) o.slot_minutes = 45;
     o.break_start = o.break_start || null; o.break_end = o.break_end || null;
     if ((o.break_start && !o.break_end) || (!o.break_start && o.break_end)) return toast('حدد بداية ونهاية الاستراحة سوية', true);
     o.center_phone = WA.normPhone(o.center_phone);

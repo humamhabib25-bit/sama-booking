@@ -56,6 +56,8 @@
     var d = dow(date);
     var working = o && o.is_working !== undefined && o.is_working !== null ? !!o.is_working : (st.work_days || []).indexOf(d) >= 0;
     var max = o && o.max_capacity !== null && o.max_capacity !== undefined ? +o.max_capacity : +st.daily_capacity;
+    // السعة اليومية 0 أو فارغة = بدون حد يومي، فالسعة تصير كل أوقات الجلسات × المراجعين بالساعة
+    if (!(max > 0) && !(o && o.max_capacity > 0)) max = (o && o.max_capacity === 0) ? 0 : slotsOf(st).length * (+st.slot_capacity || 1);
     var list = sessions.filter(function (s) { return s.session_date === date && ACTIVE(s); });
     var bySlot = {};
     list.forEach(function (s) { var k = hm(s.start_time); bySlot[k] = (bySlot[k] || 0) + 1; });
