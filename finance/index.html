@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04070D">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>سما الدير · المؤشرات المالية</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../img/favicon-192.png">
+<link rel="apple-touch-icon" href="../img/favicon-192.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div class="bg-fx" aria-hidden="true"><div class="grid"></div><div class="orb o1"></div><div class="orb o2"></div></div>
+
+<!-- الدخول -->
+<section id="login" class="screen hidden">
+  <div class="login-card glass">
+    <div class="core"><span class="rg r1"></span><span class="rg r2"></span><b>S</b></div>
+    <h1>المؤشرات المالية</h1>
+    <p class="sub">مجمع سما الدير الطبي · للمدير فقط</p>
+    <form id="loginForm" autocomplete="on">
+      <label>اسم المستخدم<input id="lUser" autocomplete="username" autocapitalize="off" required></label>
+      <label>كلمة المرور<input id="lPass" type="password" autocomplete="current-password" required></label>
+      <div id="loginMsg" class="msg hidden"></div>
+      <button class="btn" type="submit">دخول</button>
+    </form>
+    <p class="foot">نفس حساب المدير في موقع الحجز</p>
+  </div>
+</section>
+
+<!-- اللوحة -->
+<main id="app" class="hidden">
+  <header class="top">
+    <div class="brand">
+      <div class="mark">S</div>
+      <div><b>سما الدير</b><small id="liveText"><i class="dot" id="liveDot"></i>جاري الاتصال…</small></div>
+    </div>
+    <button class="ibtn" id="logout" title="خروج"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+  </header>
+
+  <nav class="period glass">
+    <button class="ibtn" id="pPrev" aria-label="الشهر السابق"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+    <div class="pt"><b id="pName">-</b><small id="pRange">-</small></div>
+    <button class="ibtn" id="pNext" aria-label="الشهر التالي"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+  </nav>
+
+  <section class="hero glass" id="hero">
+    <div class="hm">
+      <small>صافي الربح</small>
+      <b id="kNet" class="big">0</b>
+      <span id="kNetDelta" class="dl"></span>
+    </div>
+    <div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" id="ringFg" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9"/></svg><div class="rv"><b id="kMargin">0%</b><small>هامش</small></div></div>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi glass"><small><i style="background:var(--rev)"></i>الإيرادات</small><b id="kRev" class="c-rev">0</b><span id="kRevDelta" class="dl"></span></div>
+    <div class="kpi glass"><small><i style="background:var(--exp)"></i>الصرفيات</small><b id="kExp" class="c-exp">0</b><span class="dl" id="kRatio"></span></div>
+    <div class="kpi glass"><small><i style="background:var(--brand)"></i>اليوم</small><b id="kToday">0</b><span class="dl" id="kTodaySub"></span></div>
+    <div class="kpi glass"><small><i style="background:var(--doc)"></i>الأطباء</small><b id="kDoc" class="c-doc">0</b><span class="dl" id="kVisits"></span></div>
+  </section>
+
+  <section class="card glass">
+    <h2>الحركة اليومية</h2>
+    <div class="chart"><canvas id="chart"></canvas></div>
+  </section>
+
+  <section class="card glass">
+    <h2>الأقسام</h2>
+    <div id="depts" class="rows"></div>
+  </section>
+
+  <section class="card glass">
+    <h2>عيادات الأطباء</h2>
+    <div id="docs" class="rows"></div>
+  </section>
+
+  <section class="card glass">
+    <h2>آخر الحركات</h2>
+    <div id="feed" class="feed"></div>
+  </section>
+
+  <p class="footnote" id="syncNote"></p>
+</main>
+
+<div class="flash" id="flash">تحديث جديد</div>
+<div class="boot" id="boot"><i></i></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="chart.umd.min.js"></script>
+<script src="../config.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
