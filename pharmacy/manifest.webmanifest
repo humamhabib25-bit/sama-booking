@@ -1,0 +1,12 @@
+{
+  "name": "سما الدير · مديونية المذاخر",
+  "short_name": "مديونية المذاخر",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#04070D",
+  "theme_color": "#04070D",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [{ "src": "../img/favicon-192.png", "sizes": "192x192", "type": "image/png" }]
+}

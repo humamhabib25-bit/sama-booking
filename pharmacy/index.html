@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04070D">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>سما الدير · مديونية المذاخر</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../img/favicon-192.png">
+<link rel="apple-touch-icon" href="../img/favicon-192.png">
+<link rel="stylesheet" href="../finance/style.css?v=2">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div class="bg-fx" aria-hidden="true"><div class="grid"></div><div class="orb o1"></div><div class="orb o2"></div></div>
+
+<section id="login" class="screen hidden">
+  <div class="login-card glass">
+    <div class="core"><span class="rg r1"></span><span class="rg r2"></span><b>S</b></div>
+    <h1>مديونية المذاخر</h1>
+    <p class="sub">صيدلية سما الدير · للمدير فقط</p>
+    <form id="loginForm" autocomplete="on">
+      <label>اسم المستخدم<input id="lUser" autocomplete="username" autocapitalize="off" required></label>
+      <label>كلمة المرور<input id="lPass" type="password" autocomplete="current-password" required></label>
+      <div id="loginMsg" class="msg hidden"></div>
+      <button class="btn" type="submit">دخول</button>
+    </form>
+    <p class="foot">نفس حساب المدير في موقع الحجز</p>
+  </div>
+</section>
+
+<main id="app" class="hidden">
+  <header class="top">
+    <div class="brand">
+      <div class="mark">S</div>
+      <div><b>مديونية المذاخر</b><small id="liveText"><i class="dot" id="liveDot"></i>جاري الاتصال…</small></div>
+    </div>
+    <div class="tbtns">
+      <button class="ibtn rep" id="openReport" title="تصدير التقرير"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg><span>تقرير</span></button>
+      <button class="ibtn" id="logout" title="خروج"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+    </div>
+  </header>
+
+  <section class="hero glass">
+    <div class="hm">
+      <small>إجمالي المديونية</small>
+      <b id="kDebt" class="big">0</b>
+      <span id="kDebtSub" class="dl"></span>
+    </div>
+    <div class="ring warnring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" id="ringFg" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9"/></svg><div class="rv"><b id="kOverPct">0%</b><small>متأخر</small></div></div>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi glass"><small><i style="background:var(--exp)"></i>المستحق الآن</small><b id="kOver" class="c-exp">0</b><span class="dl" id="kOverSub"></span></div>
+    <div class="kpi glass"><small><i style="background:var(--warn)"></i>خلال 7 أيام</small><b id="kSoon" style="color:var(--warn)">0</b><span class="dl" id="kSoonSub"></span></div>
+    <div class="kpi glass"><small><i style="background:var(--rev)"></i>تسديدات الشهر</small><b id="kPay" class="c-rev">0</b><span class="dl" id="kPaySub"></span></div>
+    <div class="kpi glass"><small><i style="background:var(--brand)"></i>دخل الشهر</small><b id="kInc">0</b><span class="dl" id="kIncSub"></span></div>
+  </section>
+
+  <section class="card glass">
+    <h2>الأولوية بالتسديد</h2>
+    <div id="urgent" class="feed"></div>
+  </section>
+
+  <section class="card glass">
+    <h2>المذاخر</h2>
+    <div class="seg mini" id="supFilter">
+      <button data-f="debt" class="on">عليها ديون</button><button data-f="over">مستحق</button><button data-f="all">الكل</button>
+    </div>
+    <div id="sups" class="rows"></div>
+  </section>
+
+  <section class="card glass">
+    <h2>تطور المديونية</h2>
+    <div class="chart"><canvas id="chart"></canvas></div>
+  </section>
+
+  <section class="card glass">
+    <h2>آخر الحركات</h2>
+    <div id="feed" class="feed"></div>
+  </section>
+
+  <p class="footnote" id="syncNote"></p>
+</main>
+
+<div class="sheet hidden" id="repSheet">
+  <div class="sheet-card glass">
+    <div class="sh-head"><b>تصدير تقرير المديونية</b><button class="ibtn" id="repClose" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="seg" id="repRange">
+      <button data-r="month" class="on">هذا الشهر</button>
+      <button data-r="prev">الشهر السابق</button>
+      <button data-r="custom">فترة مخصصة</button>
+    </div>
+    <div class="dates hidden" id="repDates">
+      <label>من<input type="date" id="repFrom"></label>
+      <label>إلى<input type="date" id="repTo"></label>
+    </div>
+    <p class="hint" id="repHint"></p>
+    <div id="repMsg" class="msg hidden"></div>
+    <button class="btn" id="repGo">تحميل PDF</button>
+  </div>
+</div>
+<div id="repStage" aria-hidden="true"></div>
+<div class="flash" id="flash">تحديث جديد</div>
+<div class="boot" id="boot"><i></i></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../finance/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js" defer></script>
+<script src="../config.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

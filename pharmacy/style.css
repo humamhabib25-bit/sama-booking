@@ -1,0 +1,12 @@
+.ring.warnring .fg { stroke: var(--exp); filter: drop-shadow(0 0 6px var(--exp)); }
+.seg.mini { margin-bottom: 10px; }
+.row.tap { cursor: pointer; }
+.row .badge { font-size: 10.5px; font-weight: 800; padding: 0 8px; border-radius: 20px; margin-inline-start: 6px; }
+.badge.over { background: rgba(255,79,128,.14); color: var(--exp); }
+.badge.soon { background: rgba(255,196,87,.14); color: var(--warn); }
+.badge.ok { background: rgba(54,242,166,.12); color: var(--rev); }
+.badge.cons { background: rgba(197,140,255,.14); color: var(--doc); }
+.bar.exp i { background: linear-gradient(90deg, #E0306B, var(--exp)); box-shadow: 0 0 8px var(--exp); }
+.sup-detail { margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0,10,25,.35); border: 1px solid var(--edge); font-size: 12px; }
+.sup-detail .fi { padding: 6px 0; }
+.more { width: 100%; margin-top: 10px; height: 38px; border-radius: 11px; border: 1px solid var(--edge); background: var(--glass); color: var(--brand); font: inherit; font-weight: 800; font-size: 12.5px; }
