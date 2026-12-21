@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../img/favicon-192.png">
 <link rel="apple-touch-icon" href="../img/favicon-192.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="bg-fx" aria-hidden="true"><div class="grid"></div><div class="orb o1"></div><div class="orb o2"></div></div>
@@ -39,7 +39,8 @@
       <div class="mark">S</div>
       <div><b>سما الدير</b><small id="liveText"><i class="dot" id="liveDot"></i>جاري الاتصال…</small></div>
     </div>
-    <button class="ibtn" id="logout" title="خروج"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+    <div class="tbtns"><button class="ibtn rep" id="openReport" title="تصدير التقرير"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg><span>تقرير</span></button>
+    <button class="ibtn" id="logout" title="خروج"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></div>
   </header>
 
   <nav class="period glass">
@@ -87,12 +88,34 @@
   <p class="footnote" id="syncNote"></p>
 </main>
 
+<!-- تصدير التقرير -->
+<div class="sheet hidden" id="repSheet">
+  <div class="sheet-card glass">
+    <div class="sh-head"><b>تصدير التقرير المالي</b><button class="ibtn" id="repClose" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="seg" id="repRange">
+      <button data-r="period" class="on">الشهر المعروض</button>
+      <button data-r="prev">الشهر السابق</button>
+      <button data-r="custom">فترة مخصصة</button>
+    </div>
+    <div class="dates hidden" id="repDates">
+      <label>من<input type="date" id="repFrom"></label>
+      <label>إلى<input type="date" id="repTo"></label>
+    </div>
+    <p class="hint" id="repHint"></p>
+    <div id="repMsg" class="msg hidden"></div>
+    <button class="btn" id="repGo">تحميل PDF</button>
+  </div>
+</div>
+<div id="repStage" aria-hidden="true"></div>
+
 <div class="flash" id="flash">تحديث جديد</div>
 <div class="boot" id="boot"><i></i></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js" defer></script>
 <script src="../config.js"></script>
-<script src="app.js?v=1"></script>
+<script src="report.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
