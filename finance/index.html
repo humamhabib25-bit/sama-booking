@@ -12,7 +12,7 @@
 <link rel="icon" href="../img/favicon-192.png">
 <link rel="apple-touch-icon" href="../img/favicon-192.png">
 <link rel="stylesheet" href="style.css?v=2">
-<link rel="stylesheet" href="theme.css?v=5">
+<link rel="stylesheet" href="theme.css?v=6">
 </head>
 <body>
 <div class="bg-fx" aria-hidden="true"><div class="grid"></div><div class="orb o1"></div><div class="orb o2"></div></div>
@@ -52,13 +52,9 @@
 
   <div class="stale hidden" id="stale"></div>
 
-  <section class="hero glass" id="hero">
-    <div class="hm">
-      <small>الفائض التشغيلي</small>
-      <b id="kNet" class="big">0</b>
-      <span id="kNetDelta" class="dl"></span>
-    </div>
-    <div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" id="ringFg" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9"/></svg><div class="rv"><b id="kMargin">0%</b><small>من الإيراد</small></div></div>
+  <section class="kpis lead">
+    <div class="kpi glass"><small>الصافي</small><b id="kNet">0</b><span class="dl">الإيراد ناقص كل الصرف</span></div>
+    <div class="kpi glass"><small>الفائض التشغيلي</small><b id="kSur">0</b><span class="dl" id="kSurSub"></span></div>
   </section>
 
   <section class="kpis">
@@ -130,6 +126,6 @@
 <script src="../config.js"></script>
 <script src="calc.js?v=5"></script>
 <script src="report.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

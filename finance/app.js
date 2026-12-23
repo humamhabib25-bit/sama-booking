@@ -81,15 +81,12 @@ function render() {
   const open = iso() <= end, n = open && lastDay ? Math.round((pd(lastDay) - pd(start)) / 86400000) + 1 : null;
   const pStart = pd(range(shift(p, -1)).start); if (n) pStart.setDate(pStart.getDate() + n - 1);
   const pRev = sum(n ? S.prevRev.filter(r => r.revenue_date <= iso(pStart)) : S.prevRev);
-  const margin = B.margin * 100;
-  const kNet = $('#kNet'); countUp(kNet, B.surplus); kNet.classList.toggle('neg', B.surplus < 0);
-  $('#kNetDelta').textContent = rev ? 'بعد البضاعة والتشغيل، قبل الديون والأرباح' : 'لا توجد إيرادات بعد';
+  [['#kNet', B.left], ['#kSur', B.surplus]].forEach(([id, v]) => { countUp($(id), v); $(id).classList.toggle('c-exp', v < 0); });
+  $('#kSurSub').textContent = rev ? `${(B.margin * 100).toFixed(0)}% · قبل الديون والأرباح` : 'لا توجد إيرادات بعد';
   renderFlow(B); renderBE(B, kinds, start, end);
   const st = $('#stale'), few = p === S.real && B.days < 5;
   st.classList.toggle('hidden', !few);
   if (few) { st.innerHTML = `${B.days ? `بهذا الشهر ${B.days} يوم مسجل فقط` : 'ما مسجل شي بهذا الشهر بعد'} · <button id="goFull">آخر شهر مكتمل</button>`; $('#goFull').onclick = goLastFull; }
-  $('#kMargin').textContent = `${margin.toFixed(0)}%`;
-  $('#ringFg').style.strokeDashoffset = 263.9 - 263.9 * Math.max(0, Math.min(100, margin)) / 100;
   countUp($('#kRev'), rev); $('#kRevDelta').innerHTML = delta(rev, pRev).replace('عن الشهر السابق', n ? `عن أول ${n} يوم من السابق` : 'عن الشهر السابق');
   countUp($('#kExp'), exp); $('#kRatio').textContent = rev ? `${(exp / rev * 100).toFixed(0)}% من الإيراد` : '';
   const today = iso();
