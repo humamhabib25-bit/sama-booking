@@ -63,8 +63,9 @@ function render() {
   $('#urgent').innerHTML = urgent.length ? urgent.map((d) => `<div class="fi"><i class="k" style="background:var(--${d.status === 'overdue' ? 'exp' : 'warn'})"></i>
       <div class="t"><b>${esc(d.supplier_name)}</b><small>${d.kind === 'consignment' ? 'مُصرَّف غير مسدد' : `قائمة ${dm(d.date)} · ${d.days_left < 0 ? `متأخرة ${-d.days_left} يوم` : `تستحق بعد ${d.days_left} يوم`}`}</small></div>
       <span class="a c-exp">${fmt(d.remaining)}</span></div>`).join('')
-    : '<div class="empty">لا توجد مستحقات عاجلة 👌</div>';
+    : '<div class="empty">لا توجد مستحقات عاجلة</div>';
 
+  renderAnalysis(D.analysis, sm.health || {});
   renderSuppliers();
   renderChart(sm.trend || []);
 
@@ -74,6 +75,25 @@ function render() {
 
   setLive('on', `مباشر · آخر تحديث ${ago(S.synced)}`);
   $('#syncNote').textContent = `البيانات من حاسبة المجمع · ${ago(S.synced)}`;
+}
+
+const line = (l, v, sub = '', bc = '') => `<div class="ln"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><b class="${bc}">${v}</b></div>`;
+/** تجي جاهزة من الحاسبة؛ تختفي إذا الحاسبة بعدها على نسخة قديمة */
+function renderAnalysis(A, H) {
+  $('#ageCard').classList.toggle('hidden', !A); $('#anCard').classList.toggle('hidden', !A);
+  if (!A) return;
+  const T = A.totals, B = A.base;
+  const bk = [['a30', 'حتى 30 يوم', 'var(--rev)'], ['a60', '31 - 60 يوم', 'var(--brand)'], ['a90', '61 - 90 يوم', 'var(--warn)'], ['old', 'أكثر من 90 يوم', 'var(--exp)'], ['consign', 'على التصريف', 'var(--doc)']].filter(([k]) => T[k] > 0.5);
+  $('#age').innerHTML = bk.length ? `<div class="stack">${bk.map(([k, , c]) => `<span style="flex:${T[k]};background:${c}"></span>`).join('')}</div>`
+    + bk.map(([k, l, c]) => line(`<i class="sw" style="background:${c}"></i>${l}`, fmt(T[k]), `${(T[k] / T.balance * 100).toFixed(0)}%`)).join('') : '<div class="empty">لا توجد ديون</div>';
+  const mn = (m) => MONTHS[Number(m.slice(5)) - 1], span = B.months.length ? `معدل ${mn(B.months[0])} - ${mn(B.months[B.months.length - 1])}` : '';
+  const down = B.credits - B.lists, out = [];
+  out.push(line('التسديد بالشهر', fmt(B.credits), span), line('الشراء بالشهر', fmt(B.lists)));
+  out.push(line('ينزل من الدين بالشهر', fmt(down), H.months_to_clear ? `يصفّر بعد ${H.months_to_clear.toFixed(0)} شهر` : '', down > 0 ? 'c-rev' : 'c-exp'));
+  out.push(line('أكبر 3 مذاخر', `${(A.top3_share * 100).toFixed(0)}%`, 'من الدين'));
+  const bad = (A.recon || []).filter((r) => Math.abs(r.diff) >= 1000);
+  bad.slice(-2).forEach((r) => out.push(line(`فرق ويا نظام الإيرادات`, fmt(Math.abs(r.diff)), mn(r.month), 'c-exp')));
+  $('#an').innerHTML = out.join('');
 }
 
 function txRow(t, withName) {
@@ -117,16 +137,16 @@ function supDetail(s) {
 
 function renderChart(trend) {
   if (S.chart) S.chart.destroy();
-  Chart.defaults.font.family = 'Cairo, Tahoma, sans-serif'; Chart.defaults.color = '#5F7391';
+  Chart.defaults.font.family = 'Janna, Tahoma, sans-serif'; Chart.defaults.color = '#7A8695';
   const ctx = $('#chart').getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, 190); g.addColorStop(0, 'rgba(63,224,255,.35)'); g.addColorStop(1, 'rgba(63,224,255,0)');
+  const g = ctx.createLinearGradient(0, 0, 0, 190); g.addColorStop(0, 'rgba(92,200,214,.25)'); g.addColorStop(1, 'rgba(92,200,214,0)');
   S.chart = new Chart(ctx, {
     type: 'line',
     data: {
       labels: trend.map((t) => { const [y, m] = t.month.split('-').map(Number); return `${MONTHS[m - 1].split(' ')[0]} ${String(y).slice(2)}`; }),
       datasets: [
-        { label: 'الرصيد', data: trend.map((t) => t.balance), borderColor: '#3FE0FF', backgroundColor: g, fill: true, tension: .35, pointRadius: 2, borderWidth: 2 },
-        { label: 'التسديد', data: trend.map((t) => t.payments), borderColor: '#36F2A6', borderDash: [4, 4], pointRadius: 0, borderWidth: 1.5, tension: .35 },
+        { label: 'الرصيد', data: trend.map((t) => t.balance), borderColor: '#5CC8D6', backgroundColor: g, fill: true, tension: .35, pointRadius: 2, borderWidth: 2 },
+        { label: 'التسديد', data: trend.map((t) => t.payments), borderColor: '#52C08A', borderDash: [4, 4], pointRadius: 0, borderWidth: 1.5, tension: .35 },
       ],
     },
     options: {

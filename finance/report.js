@@ -35,6 +35,7 @@ function repBuildHTML({ from, to, rev, exp, vis }) {
   const tVisits = visA.reduce((s, v) => s + (v.active_visits || 0) + (v.free_visits || 0), 0);
   const sal = sum(exp.filter(e => e.category === SAL));
   const p1 = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '0.0%';
+  const B = FinCalc.breakdown(rev, exp, (m.analysis || {}).kinds || {});
   const box = (t, v, c) => `<div class="box"><h5>${t}</h5><p style="color:${c}">${v}</p></div>`;
 
   // مقارنة الأقسام
@@ -81,9 +82,13 @@ function repBuildHTML({ from, to, rev, exp, vis }) {
   const issued = new Date().toLocaleString('en-GB', { hour12: false }).replace(',', '');
   return `<div class="rp">${REP_CSS}
   <div class="header"><div><h1>${esc(m.clinic_name || C.clinicName || 'مجمع سما الدير')}</h1><p>التقرير المالي والإداري</p><p>الفترة من ${from} إلى ${to}</p><p>تاريخ الإصدار ${issued}</p></div><div class="logo">S</div></div>
-  <div class="grid5">${box('إجمالي الإيرادات', fmt(tRev) + ' د.ع', '#059669')}${box('إجمالي المصروفات', fmt(tExp) + ' د.ع', '#e11d48')}${box('صافي الأرباح', fmt(net) + ' د.ع', '#2563eb')}${box('دخل الأطباء', fmt(tDoc) + ' د.ع', '#7c3aed')}${box('هامش الربح', p1(net, tRev), '#0d9488')}</div>
+  <div class="grid5">${box('إجمالي الإيرادات', fmt(tRev) + ' د.ع', '#059669')}${box('إجمالي المصروفات', fmt(tExp) + ' د.ع', '#e11d48')}${box('الفائض التشغيلي', fmt(B.surplus) + ' د.ع', '#2563eb')}${box('دخل الأطباء', fmt(tDoc) + ' د.ع', '#7c3aed')}${box('الفائض من الإيراد', p1(B.surplus, tRev), '#0d9488')}</div>
   <div class="grid4">${box('معدل الدخل اليومي', fmt(tRev / nd) + ' د.ع', '#059669')}${box('معدل الصرف اليومي', fmt(tExp / nd) + ' د.ع', '#e11d48')}${box('العائد لكل مراجع', fmt(tVisits ? tRev / tVisits : 0) + ' د.ع', '#2563eb')}${box('نسبة الرواتب من الصرف', p1(sal, tExp), '#d97706')}</div>
-  <h3 class="st">مقارنة إيرادات ومصروفات الأقسام</h3>
+  <h3 class="st">وين راح الإيراد</h3>
+  <table><thead><tr><th class="tr">البند</th><th>المبلغ</th><th>من الإيراد</th></tr></thead><tbody>
+  ${[['الإيراد', B.rev, 'pos'], ['بضاعة ومستلزمات', B.goods, 'neg'], ['تشغيل', B.oper, 'neg'], ['الفائض التشغيلي', B.surplus, 'net'], ['ديون وسلف', B.debt, 'neg'], ['أرباح مسحوبة', B.profit, 'neg']].map(([l, v, c]) => `<tr><td class="tr b">${l}</td><td class="${c}">${fmt(v)}</td><td>${p1(v, tRev)}</td></tr>`).join('')}
+  </tbody><tfoot><tr><td class="tr">المتبقي</td><td>${fmt(B.left)}</td><td>${p1(B.left, tRev)}</td></tr></tfoot></table>
+  <h3 class="st">إيرادات ومصروفات الأقسام</h3>
   <table><thead><tr><th class="tr">القسم</th><th>الإيراد</th><th>الصرف</th><th>الصافي</th><th>المساهمة</th></tr></thead><tbody>${deptRows}</tbody>
   <tfoot><tr><td class="tr">المجموع</td><td class="pos">${fmt(tRev)}</td><td class="neg">${fmt(tExp)}</td><td>${fmt(net)}</td><td>100%</td></tr></tfoot></table>
   ${dayRows ? `<h3 class="st">الحركة اليومية</h3><table><thead><tr><th>التاريخ</th><th>اليوم</th><th>الإيراد</th><th>الصرف</th><th>الصافي</th></tr></thead><tbody>${dayRows}</tbody></table>` : ''}

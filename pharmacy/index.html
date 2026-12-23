@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#04070D">
+<meta name="theme-color" content="#090D13">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="../img/favicon-192.png">
 <link rel="stylesheet" href="../finance/style.css?v=2">
 <link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="../finance/theme.css?v=5">
 </head>
 <body>
 <div class="bg-fx" aria-hidden="true"><div class="grid"></div><div class="orb o1"></div><div class="orb o2"></div></div>
@@ -65,6 +66,16 @@
     <div id="urgent" class="feed"></div>
   </section>
 
+  <section class="card glass hidden" id="ageCard">
+    <h2>عمر الدين</h2>
+    <div id="age"></div>
+  </section>
+
+  <section class="card glass hidden" id="anCard">
+    <h2>التحليل</h2>
+    <div id="an"></div>
+  </section>
+
   <section class="card glass">
     <h2>المذاخر</h2>
     <div class="seg mini" id="supFilter">
@@ -111,6 +122,6 @@
 <script src="../finance/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js" defer></script>
 <script src="../config.js"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
