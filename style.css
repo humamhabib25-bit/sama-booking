@@ -440,3 +440,28 @@ tr.new{animation:flash 2.4s ease}
   .vtable td.vm .mob,.vtable .mob{display:inline}
 
 }
+
+/* فورم الزيارات السريع */
+.vtop{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.7fr) minmax(0,1.3fr);gap:0 12px;align-items:end;margin-bottom:10px}
+.vtop p{margin:0 0 10px}
+.vtop select{font-weight:700;border-color:var(--navy)}
+.vrows{display:grid;gap:6px}
+.vrow{display:grid;grid-template-columns:26px minmax(0,2fr) 64px minmax(0,1.2fr) minmax(0,1.4fr) 74px;gap:6px;align-items:center;border-radius:12px;padding:2px}
+.vrow input{min-height:42px;padding:6px 10px;font-size:15.5px;border-radius:10px}
+.vrow .vn0{color:var(--muted);font-weight:700;text-align:center;font-size:14px}
+.vok{display:flex;gap:4px;align-items:center;margin:0;font-weight:400;font-size:13px;color:var(--muted)}
+.vok input{width:18px;height:18px;min-height:0}
+.vrow .vh{grid-column:2/-1;color:var(--teal);font-size:12.5px;margin-top:-2px}
+.vrow .vh:empty{display:none}
+.vrow.bad{background:#fdecea}.vrow.bad .vh{color:var(--red)}
+@media(max-width:860px){.vtop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vtop p{grid-column:1/-1}}
+@media(max-width:600px){
+  .vrow{grid-template-columns:22px minmax(0,1fr) 70px;padding:8px 2px;border-bottom:1px dashed var(--line);border-radius:0;row-gap:6px}
+  .vrow .vn0{grid-column:1;grid-row:1/span 3}
+  .vrow [data-f="n"]{grid-column:2/-1;grid-row:1}
+  .vrow [data-f="p"]{grid-column:2;grid-row:2}
+  .vrow [data-f="a"]{grid-column:3;grid-row:2}
+  .vrow [data-f="c"]{grid-column:2;grid-row:3}
+  .vrow .vok{grid-column:3;grid-row:3}
+  .vrow .vh{grid-column:2/-1;grid-row:4}
+}
