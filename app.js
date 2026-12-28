@@ -731,11 +731,12 @@ function vDates(k) {
   if (k === "yest") return [addDays(t, -1), addDays(t, -1)];
   if (k === "7") return [addDays(t, -6), t];
   if (k === "month") return [t.slice(0, 8) + "01", t];
+  if (k === "next") return [addDays(t, 1), addDays(t, 1)];
   if (k === "follow") { const d = addDays(t, -(S.settings.visits_followup_days ?? 3)); return [d, d]; }
   return [$("#vF")?.value || addDays(t, -29), $("#vT")?.value || t];
 }
 function fillMsg(body, v) {
-  const map = { "{الاسم}": firstName(v.full_name), "{الاسم_الكامل}": v.full_name, "{القسم}": secName(v.section_id), "{الطبيب}": docById(v.doctor_id)?.name || "", "{اليوم}": dayLabel(v.visit_date), "{الرابط}": SITE_URL + "?r=wa" };
+  const map = { "{الاسم}": firstName(v.full_name), "{الاسم_الكامل}": v.full_name, "{القسم}": secName(v.section_id), "{الطبيب}": docById(v.doctor_id)?.name || "", "{اليوم}": dayLabel(v.visit_date), "{الموعد}": v.next_visit ? dayLabel(v.next_visit) : "", "{الرابط}": SITE_URL + "?r=wa" };
   return body.replace(/\{[^}]+\}/g, k => map[k] ?? k);
 }
 
@@ -748,7 +749,7 @@ async function tabVisits() {
     ${vFormHtml()}
     <div class="card">
       <div class="bar" style="margin:0 0 8px;align-items:end">
-        <div style="flex:3 1 330px"><label>الفترة</label><div class="seg" id="vSeg">${[["today", "اليوم"], ["yest", "أمس"], ["7", "آخر 7 أيام"], ["month", "هذا الشهر"], ["follow", `تحتاج اطمئنان (قبل ${st.visits_followup_days ?? 3} أيام)`], ["custom", "مخصص"]].map(([k, l]) => `<button type="button" data-r="${k}" class="${V.range === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
+        <div style="flex:3 1 330px"><label>الفترة</label><div class="seg" id="vSeg">${[["today", "اليوم"], ["yest", "أمس"], ["7", "آخر 7 أيام"], ["month", "هذا الشهر"], ["follow", `تحتاج اطمئنان (قبل ${st.visits_followup_days ?? 3} أيام)`], ["next", "موعدهم باچر"], ["custom", "مخصص"]].map(([k, l]) => `<button type="button" data-r="${k}" class="${V.range === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
         <div class="${V.range === "custom" ? "" : "hidden"}" style="flex:2 1 260px;display:flex;gap:8px"><div><label>من</label><input type="date" id="vF" value="${vDates("custom")[0]}"></div><div><label>إلى</label><input type="date" id="vT" value="${vDates("custom")[1]}"></div></div>
         <div><label for="vFS">القسم</label><select id="vFS"><option value="">كل أقسامي</option>${V.secs.filter(s => V.mySecs.includes(s.id)).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></div>
         <div><label for="vQ">بحث</label><input id="vQ" placeholder="اسم، رقم أو حالة"></div>
@@ -793,6 +794,7 @@ function vRow(i) {
     <input data-f="a" placeholder="العمر" inputmode="numeric" maxlength="3">
     <input data-f="p" placeholder="07XXXXXXXXX" inputmode="tel" dir="ltr" maxlength="16">
     <input data-f="c" placeholder="الحالة (اختياري)" maxlength="200" list="vCondList" autocomplete="off">
+    <label class="vnx"><span>الموعد القادم</span><input type="date" data-f="x" min="${S.today}"></label>
     <label class="vok" title="يقبل رسائل"><input type="checkbox" data-f="m" checked><span>رسائل</span></label>
     <small class="vh"></small></div>`;
 }
@@ -805,6 +807,7 @@ function vFormHtml() {
       <div><label for="vDay">اليوم</label><input type="date" id="vDay" value="${S.today}" max="${S.today}"></div>
       <p class="muted">${st.visits_phone_required !== false ? "الموبايل" : ""}${st.visits_phone_required !== false && st.visits_age_required !== false ? " والعمر" : st.visits_age_required !== false ? "العمر" : ""}${st.visits_phone_required !== false || st.visits_age_required !== false ? " إجباري. " : ""}السطور الفارغة ما تنحفظ.</p>
     </div>
+    <div class="vrow vhead" aria-hidden="true"><span></span><span>الاسم الثلاثي</span><span>العمر</span><span>الموبايل</span><span>الحالة</span><span>الموعد القادم</span><span>رسائل</span></div>
     <div class="vrows" id="vRows">${Array.from({ length: 10 }, (_, i) => vRow(i + 1)).join("")}</div>
     <datalist id="vCondList"></datalist>
     <div class="vfoot"><button type="button" class="btn ghost small" id="vMore">+ 5 سطور</button><span id="vCount" class="muted"></span><button class="btn green" id="vSave" type="submit">احفظ الزيارات</button></div>
@@ -847,7 +850,7 @@ function wireVisitForm() {
     $$("#vRows .vrow").forEach(r => {
       const g = f => r.querySelector(`[data-f="${f}"]`);
       const name = g("n").value.trim().replace(/\s+/g, " "), ageS = g("a").value.replace(/\D/g, ""), phRaw = g("p").value.trim();
-      if (!name && !ageS && !phRaw && !g("c").value.trim()) return;
+      if (!name && !ageS && !phRaw && !g("c").value.trim() && !g("x").value) return;
       const ph = phRaw ? normPhone(phRaw) : null;
       let err = "";
       if (name.split(" ").length < 3) err = "الاسم لازم يكون ثلاثي";
@@ -855,8 +858,9 @@ function wireVisitForm() {
       else if (ageS && +ageS > 120) err = "العمر غلط";
       else if (!phRaw && st.visits_phone_required !== false) err = "الموبايل ناقص";
       else if (phRaw && !ph) err = "الموبايل غلط";
+      else if (g("x").value && g("x").value < day) err = "الموعد القادم لازم يكون بعد يوم الزيارة";
       r.classList.toggle("bad", !!err); if (err) { bad.push(`سطر ${r.dataset.i}: ${err}`); r.querySelector(".vh").textContent = err; return; }
-      out.push({ r, row: { visit_date: day, full_name: name, age: ageS ? +ageS : null, phone: ph, section_id: tg.sec, doctor_id: tg.doc, condition: g("c").value.trim() || null, allow_msgs: g("m").checked } });
+      out.push({ r, row: { visit_date: day, full_name: name, age: ageS ? +ageS : null, phone: ph, section_id: tg.sec, doctor_id: tg.doc, condition: g("c").value.trim() || null, next_visit: g("x").value || null, allow_msgs: g("m").checked } });
     });
     if (bad.length) return msg(m, bad.join(" · "));
     if (!out.length) return msg(m, "اكتب زيارة وحدة على الأقل.");
@@ -880,7 +884,9 @@ function normPhone(s) {
 async function loadVisits() {
   if (!$("#vList")) return;
   const [f, t] = vDates(V.range);
-  let q = sb.from("daily_visits").select("*").gte("visit_date", f).lte("visit_date", t).order("visit_date", { ascending: false }).order("id", { ascending: false }).limit(2000);
+  let q = V.range === "next"
+    ? sb.from("daily_visits").select("*").eq("next_visit", f).order("id", { ascending: false }).limit(2000)
+    : sb.from("daily_visits").select("*").gte("visit_date", f).lte("visit_date", t).order("visit_date", { ascending: false }).order("id", { ascending: false }).limit(2000);
   const { data, error } = await q;
   if (error) { $("#vList").innerHTML = `<div class="msg err">ما گدرت أجيب الزيارات.</div>`; return; }
   V.rows = data || [];
@@ -906,13 +912,14 @@ function drawVisits() {
   const list = visibleVisits();
   const multiDay = new Set(list.map(v => v.visit_date)).size > 1;
   const allOn = list.length && list.every(v => V.sel.has(v.id));
-  $("#vSum").innerHTML = `${list.length ? `<button type="button" class="btn ghost small" id="vAllBtn">${allOn ? "إلغاء تحديد الكل" : "تحديد الكل"}</button>` : ""}<span><b>${list.length}</b> زيارة</span><span><b>${list.filter(v => v.phone).length}</b> بيها رقم</span><span><b>${new Set(list.map(v => v.phone || v.full_name)).size}</b> مراجع</span>${V.range === "follow" ? `<span class="muted">زيارات قبل ${S.settings.visits_followup_days ?? 3} أيام وما انرسلتلهم رسالة اطمئنان</span>` : ""}`;
-  $("#vList").innerHTML = list.length ? `<div class="scroll"><table class="stack vtable"><thead><tr><th class="cb"><input type="checkbox" id="vAll" aria-label="تحديد الكل"></th><th>الاسم</th><th>العمر</th><th>الموبايل</th><th>القسم</th><th>الحالة</th>${multiDay ? "<th>اليوم</th>" : ""}<th>آخر رسالة</th><th></th></tr></thead><tbody>
+  $("#vSum").innerHTML = `${list.length ? `<button type="button" class="btn ghost small" id="vAllBtn">${allOn ? "إلغاء تحديد الكل" : "تحديد الكل"}</button>` : ""}<span><b>${list.length}</b> زيارة</span><span><b>${list.filter(v => v.phone).length}</b> بيها رقم</span><span><b>${new Set(list.map(v => v.phone || v.full_name)).size}</b> مراجع</span>${V.range === "next" ? `<span class="muted">مراجعين موعدهم القادم باچر ${esc(dayLabel(addDays(S.today, 1)))}، حدّدهم وابعثلهم تذكير</span>` : ""}${V.range === "follow" ? `<span class="muted">زيارات قبل ${S.settings.visits_followup_days ?? 3} أيام وما انرسلتلهم رسالة اطمئنان</span>` : ""}`;
+  $("#vList").innerHTML = list.length ? `<div class="scroll"><table class="stack vtable"><thead><tr><th class="cb"><input type="checkbox" id="vAll" aria-label="تحديد الكل"></th><th>الاسم</th><th>العمر</th><th>الموبايل</th><th>القسم</th><th>الحالة</th>${multiDay ? "<th>اليوم</th>" : ""}<th>الموعد القادم</th><th>آخر رسالة</th><th></th></tr></thead><tbody>
     ${list.map(v => `<tr class="${V.sel.has(v.id) ? "picked" : ""}"><td class="cb" data-l=""><input type="checkbox" data-vs="${v.id}" ${V.sel.has(v.id) ? "checked" : ""} aria-label="تحديد ${esc(v.full_name)}"></td>
       <td class="vn" data-l="الاسم"><b>${esc(v.full_name)}</b>${v.allow_msgs ? "" : ' <span class="pill">ما يريد رسائل</span>'}</td><td class="vi" data-l="العمر">${v.age != null ? `<span class="mob">العمر </span>${v.age}` : ""}</td>
       <td class="vi" data-l="الموبايل">${v.phone ? `<a href="tel:${esc(v.phone)}" dir="ltr">${esc(v.phone)}</a>` : '<span class="muted">—</span>'}</td>
       <td class="vi" data-l="القسم">${esc(secName(v.section_id))}${v.doctor_id ? `<div class="muted">${esc(docById(v.doctor_id)?.name || "")}</div>` : ""}</td>
       <td class="vi vc" data-l="الحالة">${esc(v.condition || "")}</td>${multiDay ? `<td class="vi" data-l="اليوم">${esc(dayLabel(v.visit_date))}</td>` : ""}
+      <td class="vi vx" data-l="الموعد القادم">${v.next_visit ? `<span class="mob">الموعد </span>${esc(dayLabel(v.next_visit))}` : '<span class="muted">—</span>'}</td>
       <td class="vi vm" data-l="آخر رسالة">${v.last_msg_at ? `<span class="mob">آخر رسالة </span>${new Date(v.last_msg_at).toLocaleDateString("ar-IQ-u-nu-latn")}` : '<span class="muted">—</span>'}</td>
       <td class="ve" data-l=""><button class="btn ghost small" data-ve="${v.id}">تعديل</button></td></tr>`).join("")}
     </tbody></table></div>` : `<p class="muted">ماكو زيارات${V.range === "today" ? " مسجلة اليوم بعد" : " بهالفترة"}.</p>`;
@@ -925,7 +932,7 @@ function editVisit(id) {
     <label>الاسم الثلاثي</label><input name="n" value="${esc(v.full_name)}" maxlength="80" required>
     <div class="row2"><div><label>العمر</label><input name="a" inputmode="numeric" value="${v.age ?? ""}"></div><div><label>الموبايل</label><input name="p" dir="ltr" value="${esc(v.phone || "")}"></div></div>
     <div class="row2"><div><label>القسم</label><select name="s">${secs.map(s => `<option value="${s.id}" ${s.id === v.section_id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div><div><label>اليوم</label><input type="date" name="d" value="${v.visit_date}"></div></div>
-    <label>الحالة المرضية</label><input name="c" maxlength="200" value="${esc(v.condition || "")}">
+    <div class="row2"><div><label>الحالة المرضية</label><input name="c" maxlength="200" value="${esc(v.condition || "")}"></div><div><label>الموعد القادم</label><input type="date" name="x" value="${v.next_visit || ""}"></div></div>
     <label class="chk0"><input type="checkbox" name="m" ${v.allow_msgs ? "checked" : ""}> يقبل رسائل</label>
     <div id="veMsg"></div><div class="actions"><button class="btn green">حفظ</button><button type="button" class="btn ghost" id="veDel">حذف</button><button type="button" class="btn ghost" data-close>إلغاء</button></div></form>`;
   openModal("#editModal");
@@ -934,7 +941,7 @@ function editVisit(id) {
     const ph = f.p.value.trim() ? normPhone(f.p.value) : null;
     if (f.p.value.trim() && !ph) return msg($("#veMsg"), ERR.BAD_PHONE);
     if (f.n.value.trim().split(/\s+/).length < 3) return msg($("#veMsg"), "اكتب الاسم الثلاثي.");
-    const row = { full_name: f.n.value.trim().replace(/\s+/g, " "), age: f.a.value.trim() ? Math.min(120, +f.a.value.replace(/\D/g, "")) : null, phone: ph, section_id: +f.s.value, visit_date: f.d.value || v.visit_date, condition: f.c.value.trim() || null, allow_msgs: f.m.checked };
+    const row = { full_name: f.n.value.trim().replace(/\s+/g, " "), age: f.a.value.trim() ? Math.min(120, +f.a.value.replace(/\D/g, "")) : null, phone: ph, section_id: +f.s.value, visit_date: f.d.value || v.visit_date, condition: f.c.value.trim() || null, next_visit: f.x.value || null, allow_msgs: f.m.checked };
     const { error } = await sb.from("daily_visits").update(row).eq("id", id);
     if (error) return msg($("#veMsg"), "ما انحفظ: " + error.message);
     Object.assign(v, row); closeModal($("#editModal")); drawVisits();
@@ -952,13 +959,13 @@ function openSend() {
   const seen = new Set(), rec = [], skip = { nophone: 0, optout: 0, dup: 0 };
   sel.forEach(v => { if (!v.phone) skip.nophone++; else if (!v.allow_msgs) skip.optout++; else if (seen.has(v.phone)) skip.dup++; else { seen.add(v.phone); rec.push(v); } });
   V.queue = rec.map(v => ({ v, done: false }));
-  const cat = V.range === "follow" ? "اطمئنان" : CATS[0];
+  const cat = V.range === "follow" ? "اطمئنان" : V.range === "next" ? "تذكير" : CATS[0];
   $("#sendBody").innerHTML = `
     <h3>رسالة لـ ${rec.length} مراجع</h3>
     ${skip.nophone || skip.optout || skip.dup ? `<div class="msg info">ما راح ترسل لـ: ${[skip.nophone && skip.nophone + " بدون رقم", skip.optout && skip.optout + " ما يريدون رسائل", skip.dup && skip.dup + " رقم مكرر"].filter(Boolean).join("، ")}.</div>` : ""}
     <div class="seg" id="sCats">${CATS.filter(c => c === "عام" || V.tpls.some(t => t.active && t.category === c)).map(c => `<button type="button" data-c="${c}" class="${c === cat ? "on" : ""}">${c}</button>`).join("")}</div>
     <div class="tpls" id="sTpls"></div>
-    <label for="sText">نص الرسالة <span class="opt">({الاسم} {الاسم_الكامل} {القسم} {الطبيب} {اليوم} {الرابط})</span></label>
+    <label for="sText">نص الرسالة <span class="opt">({الاسم} {الاسم_الكامل} {القسم} {الطبيب} {اليوم} {الموعد} {الرابط})</span></label>
     <textarea id="sText" rows="6" maxlength="1000"></textarea>
     <div class="preview"><span class="muted">معاينة لأول مراجع:</span><div id="sPrev"></div></div>
     ${isAdmin() ? `<button type="button" class="btn ghost small" id="sSaveTpl">حفظ النص كقالب جديد</button>` : ""}
@@ -976,7 +983,7 @@ function openSend() {
   $("#sCats").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; curCat = b.dataset.c; const first = V.tpls.find(t => t.active && t.category === curCat); first ? pick(first.id) : (curTpl = null, $("#sText").value = "", drawTpls(), prev()); });
   $("#sTpls").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) pick(+b.dataset.t); });
   $("#sText").addEventListener("input", prev);
-  const first = V.tpls.find(t => t.active && t.category === cat); first ? pick(first.id) : drawTpls();
+  const first = (V.range === "next" && V.tpls.find(t => t.active && t.title === "موعد مراجعة")) || V.tpls.find(t => t.active && t.category === cat); first ? pick(first.id) : drawTpls();
   $("#sSaveTpl")?.addEventListener("click", async () => {
     const body = $("#sText").value.trim(); if (!body) return;
     const title = (body.split(/[.،\n]/)[0] || "قالب").slice(0, 40);
@@ -1022,7 +1029,7 @@ function editTpl(id) {
   const t = V.tpls.find(x => x.id === id) || { category: "اطمئنان", title: "", body: "", active: true, sort: 99 };
   $("#editBody").innerHTML = `<h3>${id ? "تعديل قالب" : "قالب جديد"}</h3><form id="tf">
     <div class="row2"><div><label>النوع</label><select name="c">${CATS.map(c => `<option ${c === t.category ? "selected" : ""}>${c}</option>`).join("")}</select></div><div><label>العنوان</label><input name="t" maxlength="40" value="${esc(t.title)}" required></div></div>
-    <label>النص <span class="opt">({الاسم} {الاسم_الكامل} {القسم} {الطبيب} {اليوم} {الرابط}، والفراغات بين [ ] تنملى وقت الإرسال)</span></label><textarea name="b" rows="6" maxlength="1000" required>${esc(t.body)}</textarea>
+    <label>النص <span class="opt">({الاسم} {الاسم_الكامل} {القسم} {الطبيب} {اليوم} {الموعد} {الرابط}، والفراغات بين [ ] تنملى وقت الإرسال)</span></label><textarea name="b" rows="6" maxlength="1000" required>${esc(t.body)}</textarea>
     <label class="chk0"><input type="checkbox" name="a" ${t.active ? "checked" : ""}> ظاهر للموظفين</label>
     <div id="tm"></div><div class="actions"><button class="btn green">حفظ</button>${id ? '<button type="button" class="btn ghost" id="tDel">حذف</button>' : ""}<button type="button" class="btn ghost" data-close>إلغاء</button></div></form>`;
   openModal("#editModal");

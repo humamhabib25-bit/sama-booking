@@ -446,7 +446,7 @@ tr.new{animation:flash 2.4s ease}
 .vtop p{margin:0 0 10px}
 .vtop select{font-weight:700;border-color:var(--navy)}
 .vrows{display:grid;gap:6px}
-.vrow{display:grid;grid-template-columns:26px minmax(0,2fr) 64px minmax(0,1.2fr) minmax(0,1.4fr) 74px;gap:6px;align-items:center;border-radius:12px;padding:2px}
+.vrow{display:grid;grid-template-columns:26px minmax(0,2fr) 60px minmax(0,1.2fr) minmax(0,1.3fr) 150px 70px;gap:6px;align-items:center;border-radius:12px;padding:2px}
 .vrow input{min-height:42px;padding:6px 10px;font-size:15.5px;border-radius:10px}
 .vrow .vn0{color:var(--muted);font-weight:700;text-align:center;font-size:14px}
 .vok{display:flex;gap:4px;align-items:center;margin:0;font-weight:400;font-size:13px;color:var(--muted)}
@@ -463,5 +463,15 @@ tr.new{animation:flash 2.4s ease}
   .vrow [data-f="a"]{grid-column:3;grid-row:2}
   .vrow [data-f="c"]{grid-column:2;grid-row:3}
   .vrow .vok{grid-column:3;grid-row:3}
-  .vrow .vh{grid-column:2/-1;grid-row:4}
+  .vrow .vnx{grid-column:2/-1;grid-row:4}
+  .vrow .vh{grid-column:2/-1;grid-row:5}
+  .vnx span{display:inline!important}
 }
+
+.vnx{display:flex;align-items:center;gap:8px;margin:0;font-weight:400;font-size:13px;color:var(--muted)}
+.vnx span{display:none;white-space:nowrap}
+.vnx input{flex:1}
+.vrow:has(.vnx input:not(:placeholder-shown)) .vnx{color:var(--ink)}
+.vhead{font-size:13px;font-weight:700;color:var(--muted);padding-bottom:0}
+.vhead span{padding-inline-start:4px}
+@media(max-width:600px){.vhead{display:none}}
