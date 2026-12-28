@@ -321,15 +321,16 @@ async function enterStaff() {
   if (dc.data) S.docs = dc.data; S.links = lk.data || [];
   if (p.role === "admin") { const sp = await sb.from("staff_profiles").select("*").order("created_at"); S.staff = sp.data || []; }
   $("#whoName").textContent = p.full_name; $("#whoRole").textContent = p.role === "admin" ? "· الإدارة" : "· الاستقبال";
-  const tabs = p.role === "admin" ? [["b", "الحجوزات"], ["t", "الإحصائيات"], ["d", "الأطباء"], ["s", "الموظفين والربط"], ["p", "الأقسام"], ["c", "الإعدادات"]] : [["b", "الحجوزات"]];
+  await loadVisitBase().catch(() => {});
+  const tabs = p.role === "admin" ? [["b", "الحجوزات"], ["v", "زيارات اليوم"], ["t", "الإحصائيات"], ["d", "الأطباء"], ["s", "الموظفين والربط"], ["p", "الأقسام"], ["c", "الإعدادات"]] : [["b", "الحجوزات"], ["v", "زيارات اليوم"]];
   $("#tabs").innerHTML = tabs.map(([k, t]) => `<button class="tab" data-tab="${k}">${t}</button>`).join("");
   $("#dash").classList.remove("hidden");
-  showTab("b");
+  showTab(p.role !== "admin" && !myDocs().length ? "v" : "b");
 }
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
 function showTab(k) {
   $$("#tabs .tab").forEach(b => b.classList.toggle("on", b.dataset.tab === k));
-  ({ b: tabBookings, t: tabStats, d: tabDoctors, s: tabStaff, p: tabDeps, c: tabSettings })[k]();
+  ({ b: tabBookings, v: tabVisits, t: tabStats, d: tabDoctors, s: tabStaff, p: tabDeps, c: () => { tabSettings(); drawTplAdmin(); } })[k]();
 }
 
 /* ----- الحجوزات ----- */
@@ -545,7 +546,8 @@ async function uploadPhoto(file) {
 }
 
 /* ----- الموظفين والربط ----- */
-function tabStaff() {
+async function tabStaff() {
+  if (!V.secs.length) await loadVisitBase();
   $("#tabBody").innerHTML = `<div class="card"><h3>إضافة موظف</h3><form id="stForm"><div class="row2">
     <div><label>الاسم</label><input name="full_name" required maxlength="60"></div>
     <div><label>الصلاحية</label><select name="role"><option value="secretary">استقبال / سكرتارية</option><option value="admin">إدارة</option></select></div></div>
@@ -567,9 +569,19 @@ function tabStaff() {
 function drawStaff() {
   $("#stList").innerHTML = S.staff.map(s => `<div class="card"><div class="bar" style="margin:0;align-items:center"><div><b>${esc(s.full_name)}</b> <span class="muted" dir="ltr">@${esc(s.username)}</span> <span class="pill">${s.role === "admin" ? "إدارة" : "استقبال"}</span> ${s.active ? "" : '<span class="pill cancelled">موقوف</span>'}</div>
     <div style="flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap">${s.user_id === S.profile.user_id ? '<span class="muted">(حسابك)</span>' : `<button class="btn ghost small" data-act="toggle" data-u="${s.user_id}">${s.active ? "إيقاف" : "تفعيل"}</button><button class="btn ghost small" data-act="pass" data-u="${s.user_id}">كلمة سر جديدة</button><button class="btn ghost small" data-act="del" data-u="${s.user_id}">حذف</button>`}</div></div>
-    ${s.role !== "admin" ? `<label>أطباؤه</label><div class="checks">${S.docs.map(d => { const others = linkedUsers(d.id).filter(u => u !== s.user_id).map(staffName).filter(Boolean); return `<label><input type="checkbox" data-link="${d.id}" data-u="${s.user_id}" ${linkedUsers(d.id).includes(s.user_id) ? "checked" : ""}>${esc(d.name)}${others.length ? ` <span class="muted">(+ ${esc(others.join("، "))})</span>` : ""}</label>`; }).join("")}</div>` : ""}</div>`).join("");
+    ${s.role !== "admin" ? `<label>أقسام الزيارات اللي يسجلها</label><div class="checks">${V.secs.filter(x => x.active).map(x => `<label><input type="checkbox" data-ssec="${x.id}" data-u="${s.user_id}" ${V.allLinks.some(l => l.user_id === s.user_id && l.section_id === x.id) ? "checked" : ""}>${esc(x.name)}</label>`).join("")}</div>
+    <label>أطباؤه</label><div class="checks">${S.docs.map(d => { const others = linkedUsers(d.id).filter(u => u !== s.user_id).map(staffName).filter(Boolean); return `<label><input type="checkbox" data-link="${d.id}" data-u="${s.user_id}" ${linkedUsers(d.id).includes(s.user_id) ? "checked" : ""}>${esc(d.name)}${others.length ? ` <span class="muted">(+ ${esc(others.join("، "))})</span>` : ""}</label>`; }).join("")}</div>` : ""}</div>`).join("");
 }
 document.addEventListener("change", async e => {
+  const k = e.target.closest("[data-ssec]");
+  if (k) {
+    const sid = +k.dataset.ssec, u = k.dataset.u; k.disabled = true;
+    const { error } = k.checked ? await sb.from("staff_sections").insert({ user_id: u, section_id: sid }) : await sb.from("staff_sections").delete().eq("user_id", u).eq("section_id", sid);
+    k.disabled = false;
+    if (error) { k.checked = !k.checked; alertBox("ما انحفظ الربط."); return; }
+    V.allLinks = k.checked ? [...V.allLinks, { user_id: u, section_id: sid }] : V.allLinks.filter(l => !(l.user_id === u && l.section_id === sid));
+    return;
+  }
   const c = e.target.closest("[data-link]"); if (!c) return;
   const id = +c.dataset.link, u = c.dataset.u;
   const users = linkedUsers(id).filter(x => x !== u).concat(c.checked ? [u] : []);
@@ -598,11 +610,30 @@ document.addEventListener("click", async e => {
 });
 
 /* ----- الأقسام ----- */
-function tabDeps() {
-  $("#tabBody").innerHTML = `<div class="card"><h3>إضافة قسم</h3><form id="dpForm" class="bar" style="margin:0"><div><input name="n" placeholder="اسم القسم" required maxlength="60"></div><div style="flex:0 0 auto"><button class="btn green small">إضافة</button></div></form><div id="dpMsg"></div></div>
+async function tabDeps() {
+  if (!V.secs.length) await loadVisitBase();
+  $("#tabBody").innerHTML = `<h3>أقسام الحجز (العيادات)</h3><div class="card"><h3>إضافة قسم</h3><form id="dpForm" class="bar" style="margin:0"><div><input name="n" placeholder="اسم القسم" required maxlength="60"></div><div style="flex:0 0 auto"><button class="btn green small">إضافة</button></div></form><div id="dpMsg"></div></div>
   <div class="card scroll"><table><thead><tr><th>القسم</th><th>الترتيب</th><th>الظهور</th><th></th></tr></thead><tbody>
   ${S.deps.map(p => `<tr><td><input data-dn="${p.id}" value="${esc(p.name)}" maxlength="60"></td><td style="width:90px"><input data-ds="${p.id}" value="${p.sort}" inputmode="numeric"></td><td><select data-da="${p.id}"><option value="1" ${p.active ? "selected" : ""}>ظاهر</option><option value="0" ${!p.active ? "selected" : ""}>مخفي</option></select></td><td><button class="btn ghost small" data-dsave="${p.id}">حفظ</button></td></tr>`).join("")}
+  </tbody></table></div>
+  <h3 style="margin-top:22px">أقسام الزيارات</h3><p class="muted">الأقسام اللي تنسجل بيها زيارات اليوم (العيادات والمختبر والصيدلية وغيرها). كل موظف تربطه بأقسامه من «الموظفين والربط».</p>
+  <div class="card"><form id="vsForm" class="bar" style="margin:0"><div><input name="n" placeholder="اسم قسم زيارات جديد" required maxlength="60"></div><div style="flex:0 0 auto"><button class="btn green small">إضافة</button></div></form><div id="vsMsg"></div></div>
+  <div class="card scroll"><table><thead><tr><th>القسم</th><th>الترتيب</th><th>الظهور</th><th></th></tr></thead><tbody>
+  ${V.secs.map(x => `<tr><td><input data-vn="${x.id}" value="${esc(x.name)}" maxlength="60"></td><td style="width:90px"><input data-vo="${x.id}" value="${x.sort}" inputmode="numeric"></td><td><select data-va="${x.id}"><option value="1" ${x.active ? "selected" : ""}>ظاهر</option><option value="0" ${!x.active ? "selected" : ""}>مخفي</option></select></td><td><button class="btn ghost small" data-vsave="${x.id}">حفظ</button></td></tr>`).join("")}
   </tbody></table></div>`;
+  $("#vsForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const { error } = await sb.from("visit_sections").insert({ name: e.target.n.value.trim(), sort: V.secs.length + 30 });
+    if (error) return msg($("#vsMsg"), "ما انضاف (يمكن الاسم موجود).");
+    V.secs = []; await loadVisitBase(); tabDeps();
+  });
+  $("#tabBody").addEventListener("click", async e => {
+    const b = e.target.closest("[data-vsave]"); if (!b) return; const id = +b.dataset.vsave;
+    const row = { name: $(`[data-vn="${id}"]`).value.trim(), sort: +$(`[data-vo="${id}"]`).value || 0, active: $(`[data-va="${id}"]`).value === "1" };
+    const { error } = await sb.from("visit_sections").update(row).eq("id", id);
+    b.textContent = error ? "ما انحفظ" : "انحفظ ✓"; if (!error) Object.assign(V.secs.find(x => x.id === id), row);
+    setTimeout(() => { b.textContent = "حفظ"; }, 1500);
+  });
   $("#dpForm").addEventListener("submit", async e => {
     e.preventDefault();
     const { error } = await sb.from("clinic_departments").insert({ name: e.target.n.value.trim(), sort: S.deps.length + 1 });
@@ -680,6 +711,287 @@ async function loadStats() {
     <p class="muted">الفترة: ${esc(dayLabel(s.from))} إلى ${esc(dayLabel(s.to))}. الحجوزات تنحسب حسب يوم الموعد، والملغية ما تنحسب.</p>`;
 }
 
+/* ===================== زيارات اليوم والرسائل ===================== */
+const V = { secs: [], mySecs: [], allLinks: [], tpls: [], rows: [], sel: new Set(), range: "today", queue: [] };
+const CATS = ["اطمئنان", "تذكير", "عروض", "مناسبات", "تقييم", "عام"];
+async function loadVisitBase() {
+  const [vs, ss, mt] = await Promise.all([
+    sb.from("visit_sections").select("*").order("sort"),
+    sb.from("staff_sections").select("user_id,section_id"),
+    sb.from("msg_templates").select("*").order("sort")]);
+  V.secs = vs.data || []; V.allLinks = ss.data || []; V.tpls = mt.data || [];
+  V.mySecs = isAdmin() ? V.secs.filter(s => s.active).map(s => s.id) : V.allLinks.filter(l => l.user_id === S.profile.user_id).map(l => l.section_id);
+}
+const secName = id => V.secs.find(s => s.id === id)?.name || "—";
+const firstName = n => String(n || "").trim().split(/\s+/)[0] || "";
+const canSend = () => isAdmin() || S.settings.visits_staff_send !== false;
+function vDates(k) {
+  const t = S.today;
+  if (k === "today") return [t, t];
+  if (k === "yest") return [addDays(t, -1), addDays(t, -1)];
+  if (k === "7") return [addDays(t, -6), t];
+  if (k === "month") return [t.slice(0, 8) + "01", t];
+  if (k === "follow") { const d = addDays(t, -(S.settings.visits_followup_days ?? 3)); return [d, d]; }
+  return [$("#vF")?.value || addDays(t, -29), $("#vT")?.value || t];
+}
+function fillMsg(body, v) {
+  const map = { "{الاسم}": firstName(v.full_name), "{الاسم_الكامل}": v.full_name, "{القسم}": secName(v.section_id), "{الطبيب}": docById(v.doctor_id)?.name || "", "{اليوم}": dayLabel(v.visit_date), "{الرابط}": SITE_URL + "?r=wa" };
+  return body.replace(/\{[^}]+\}/g, k => map[k] ?? k);
+}
+
+async function tabVisits() {
+  if (!V.secs.length) await loadVisitBase();
+  const my = V.secs.filter(s => V.mySecs.includes(s.id) && s.active);
+  const st = S.settings, phoneReq = st.visits_phone_required !== false, ageReq = st.visits_age_required !== false;
+  const docs = myDocs().filter(d => d.active);
+  $("#tabBody").innerHTML = `
+    ${my.length ? `<div class="card vform"><h3>تسجيل زيارة</h3><form id="vForm" novalidate>
+      <div class="vgrid">
+        <div class="span2"><label for="vName">الاسم الثلاثي <span class="req">*</span></label><input id="vName" maxlength="80" autocomplete="off"></div>
+        <div><label for="vAge">العمر ${ageReq ? '<span class="req">*</span>' : '<span class="opt">(اختياري)</span>'}</label><input id="vAge" inputmode="numeric" maxlength="3"></div>
+        <div><label for="vPhone">الموبايل ${phoneReq ? '<span class="req">*</span>' : '<span class="opt">(اختياري)</span>'}</label><input id="vPhone" type="tel" inputmode="tel" dir="ltr" placeholder="07XXXXXXXXX" maxlength="16"></div>
+        <div><label for="vSec">القسم <span class="req">*</span></label><select id="vSec">${my.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></div>
+        <div><label for="vDoc">الطبيب <span class="opt">(اختياري)</span></label><select id="vDoc"><option value="">—</option>${docs.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></div>
+        <div class="span2"><label for="vCond">الحالة المرضية <span class="opt">(اختياري)</span></label><input id="vCond" maxlength="200" list="vCondList" autocomplete="off"><datalist id="vCondList"></datalist></div>
+      </div>
+      <div class="vfoot"><label class="chk0"><input type="checkbox" id="vAllow" checked> يقبل رسائل الاطمئنان والعروض</label><span id="vHint" class="muted"></span><button class="btn green" id="vSave" type="submit">سجّل الزيارة</button></div>
+      <div id="vMsg"></div></form></div>` : `<div class="msg info">حسابك مو مربوط بأي قسم زيارات. الإدارة تربطه من «الموظفين والربط».</div>`}
+    <div class="card">
+      <div class="bar" style="margin:0 0 8px;align-items:end">
+        <div style="flex:3 1 330px"><label>الفترة</label><div class="seg" id="vSeg">${[["today", "اليوم"], ["yest", "أمس"], ["7", "آخر 7 أيام"], ["month", "هذا الشهر"], ["follow", `تحتاج اطمئنان (قبل ${st.visits_followup_days ?? 3} أيام)`], ["custom", "مخصص"]].map(([k, l]) => `<button type="button" data-r="${k}" class="${V.range === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
+        <div class="${V.range === "custom" ? "" : "hidden"}" style="flex:2 1 260px;display:flex;gap:8px"><div><label>من</label><input type="date" id="vF" value="${vDates("custom")[0]}"></div><div><label>إلى</label><input type="date" id="vT" value="${vDates("custom")[1]}"></div></div>
+        <div><label for="vFS">القسم</label><select id="vFS"><option value="">كل أقسامي</option>${V.secs.filter(s => V.mySecs.includes(s.id)).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></div>
+        <div><label for="vQ">بحث</label><input id="vQ" placeholder="اسم، رقم أو حالة"></div>
+      </div>
+      <div class="vsum" id="vSum"></div>
+      <div class="selbar hidden" id="vSelBar"><b id="vSelN"></b>${canSend() ? `<button class="btn green small" id="vSend">إرسال رسالة</button>` : ""}<button class="btn ghost small" id="vCopy">نسخ الأرقام</button><button class="btn ghost small" id="vCsv">ملف جهات اتصال</button><button class="btn ghost small" id="vClear">إلغاء التحديد</button></div>
+      <div id="vList">جاري التحميل…</div>
+    </div>`;
+  if ($("#vForm")) wireVisitForm();
+  $("#vSeg").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; V.range = b.dataset.r; V.sel.clear(); tabVisits(); });
+  ["#vF", "#vT"].forEach(s => $(s)?.addEventListener("change", loadVisits));
+  $("#vFS").addEventListener("change", drawVisits); $("#vQ").addEventListener("input", drawVisits);
+  $("#vSum").addEventListener("click", e => { if (!e.target.closest("#vAllBtn")) return; const list = visibleVisits(), on = list.every(v => V.sel.has(v.id)); list.forEach(v => on ? V.sel.delete(v.id) : V.sel.add(v.id)); drawVisits(); });
+  $("#vList").addEventListener("change", e => {
+    const c = e.target.closest("[data-vs]"); if (c) { c.checked ? V.sel.add(+c.dataset.vs) : V.sel.delete(+c.dataset.vs); syncSel(); return; }
+    const a = e.target.closest("#vAll"); if (a) { visibleVisits().forEach(v => a.checked ? V.sel.add(v.id) : V.sel.delete(v.id)); drawVisits(); }
+  });
+  $("#vList").addEventListener("click", e => { const b = e.target.closest("[data-ve]"); if (b) editVisit(+b.dataset.ve); });
+  $("#vSend")?.addEventListener("click", openSend);
+  $("#vCopy").addEventListener("click", async () => { const ph = [...new Set(selVisits().map(v => v.phone).filter(Boolean))]; try { await navigator.clipboard.writeText(ph.join("\n")); alertBox(`انتسخ ${ph.length} رقم.`); } catch { alertBox(ph.join("، ")); } });
+  $("#vCsv").addEventListener("click", () => {
+    const seen = new Map(); selVisits().forEach(v => { if (v.phone && !seen.has(v.phone)) seen.set(v.phone, v); });
+    const q = x => `"${String(x).replace(/"/g, '""')}"`;
+    const csv = "\ufeffName,Phone 1 - Type,Phone 1 - Value,Notes\n" + [...seen.values()].map(v => [q("مراجع - " + v.phone), "Mobile", q("+964" + v.phone.slice(1)), q(v.full_name + " · " + secName(v.section_id))].join(",")).join("\n");
+    download(new Blob([csv], { type: "text/csv;charset=utf-8" }), `مراجعين-${S.today}.csv`);
+  });
+  $("#vClear").addEventListener("click", () => { V.sel.clear(); drawVisits(); });
+  loadVisits();
+}
+function wireVisitForm() {
+  // اقتراحات الحالات من الزيارات السابقة
+  sb.from("daily_visits").select("condition").not("condition", "is", null).order("id", { ascending: false }).limit(300).then(({ data }) => {
+    const c = {}; (data || []).forEach(r => { const k = r.condition.trim(); c[k] = (c[k] || 0) + 1; });
+    $("#vCondList").innerHTML = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k]) => `<option value="${esc(k)}">`).join("");
+  });
+  let t = null;
+  $("#vPhone").addEventListener("input", () => {
+    clearTimeout(t); $("#vHint").textContent = "";
+    const p = normPhone($("#vPhone").value); if (!p) return;
+    t = setTimeout(async () => {
+      const { data } = await sb.from("daily_visits").select("full_name,age,visit_date,section_id").eq("phone", p).order("visit_date", { ascending: false }).limit(20);
+      if (!data?.length) return;
+      $("#vHint").innerHTML = `زار قبل ${data.length} مرة · آخر زيارة ${esc(dayLabel(data[0].visit_date))} (${esc(secName(data[0].section_id))})`;
+      if (!$("#vName").value.trim()) $("#vName").value = data[0].full_name;
+      if (!$("#vAge").value.trim() && data[0].age != null) $("#vAge").value = data[0].age;
+    }, 350);
+  });
+  $("#vForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const m = $("#vMsg"), st = S.settings;
+    const name = $("#vName").value.trim().replace(/\s+/g, " "), ageS = $("#vAge").value.replace(/\D/g, ""), phRaw = $("#vPhone").value.trim();
+    const ph = phRaw ? normPhone(phRaw) : null;
+    if (name.split(" ").length < 3) return msg(m, "اكتب الاسم الثلاثي.");
+    if (!ageS && st.visits_age_required !== false) return msg(m, "اكتب العمر.");
+    if (ageS && +ageS > 120) return msg(m, "العمر مو صحيح.");
+    if (!phRaw && st.visits_phone_required !== false) return msg(m, "اكتب رقم الموبايل.");
+    if (phRaw && !ph) return msg(m, ERR.BAD_PHONE);
+    const btn = $("#vSave"); btn.disabled = true;
+    const row = { full_name: name, age: ageS ? +ageS : null, phone: ph, section_id: +$("#vSec").value, doctor_id: +$("#vDoc").value || null, condition: $("#vCond").value.trim() || null, allow_msgs: $("#vAllow").checked };
+    const { error } = await sb.from("daily_visits").insert(row);
+    btn.disabled = false;
+    if (error) return msg(m, "ما انحفظت الزيارة: " + error.message);
+    msg(m, `انسجلت زيارة ${name}.`, "ok");
+    const keepSec = $("#vSec").value, keepDoc = $("#vDoc").value;
+    e.target.reset(); $("#vSec").value = keepSec; $("#vDoc").value = keepDoc; $("#vAllow").checked = true; $("#vHint").textContent = ""; $("#vName").focus();
+    if (V.range === "today") loadVisits();
+  });
+}
+function normPhone(s) {
+  let d = String(s || "").replace(/\D/g, "");
+  if (d.startsWith("964")) d = "0" + d.slice(3);
+  if (d.length === 10 && d.startsWith("7")) d = "0" + d;
+  return /^07\d{9}$/.test(d) ? d : null;
+}
+async function loadVisits() {
+  if (!$("#vList")) return;
+  const [f, t] = vDates(V.range);
+  let q = sb.from("daily_visits").select("*").gte("visit_date", f).lte("visit_date", t).order("visit_date", { ascending: false }).order("id", { ascending: false }).limit(2000);
+  const { data, error } = await q;
+  if (error) { $("#vList").innerHTML = `<div class="msg err">ما گدرت أجيب الزيارات.</div>`; return; }
+  V.rows = data || [];
+  if (V.range === "follow") {
+    const ids = V.rows.map(v => v.id);
+    if (ids.length) { const { data: ms } = await sb.from("visit_messages").select("visit_id").in("visit_id", ids).eq("category", "اطمئنان"); const done = new Set((ms || []).map(x => x.visit_id)); V.rows = V.rows.filter(v => !done.has(v.id)); }
+  }
+  V.sel = new Set([...V.sel].filter(id => V.rows.some(v => v.id === id)));
+  drawVisits();
+}
+function visibleVisits() {
+  const fs = +$("#vFS")?.value || null, q = ($("#vQ")?.value || "").trim();
+  return V.rows.filter(v => (!fs || v.section_id === fs) && (!q || v.full_name.includes(q) || (v.phone || "").includes(q) || (v.condition || "").includes(q)));
+}
+const selVisits = () => V.rows.filter(v => V.sel.has(v.id));
+function syncSel() {
+  const n = V.sel.size; $("#vSelBar").classList.toggle("hidden", !n);
+  $("#vSelN").textContent = `${n} محدد`;
+  const all = visibleVisits(); const a = $("#vAll"); if (a) a.checked = all.length && all.every(v => V.sel.has(v.id));
+  const ab = $("#vAllBtn"); if (ab) ab.textContent = all.length && all.every(v => V.sel.has(v.id)) ? "إلغاء تحديد الكل" : "تحديد الكل";
+}
+function drawVisits() {
+  const list = visibleVisits();
+  const multiDay = new Set(list.map(v => v.visit_date)).size > 1;
+  const allOn = list.length && list.every(v => V.sel.has(v.id));
+  $("#vSum").innerHTML = `${list.length ? `<button type="button" class="btn ghost small" id="vAllBtn">${allOn ? "إلغاء تحديد الكل" : "تحديد الكل"}</button>` : ""}<span><b>${list.length}</b> زيارة</span><span><b>${list.filter(v => v.phone).length}</b> بيها رقم</span><span><b>${new Set(list.map(v => v.phone || v.full_name)).size}</b> مراجع</span>${V.range === "follow" ? `<span class="muted">زيارات قبل ${S.settings.visits_followup_days ?? 3} أيام وما انرسلتلهم رسالة اطمئنان</span>` : ""}`;
+  $("#vList").innerHTML = list.length ? `<div class="scroll"><table class="stack vtable"><thead><tr><th class="cb"><input type="checkbox" id="vAll" aria-label="تحديد الكل"></th><th>الاسم</th><th>العمر</th><th>الموبايل</th><th>القسم</th><th>الحالة</th>${multiDay ? "<th>اليوم</th>" : ""}<th>آخر رسالة</th><th></th></tr></thead><tbody>
+    ${list.map(v => `<tr class="${V.sel.has(v.id) ? "picked" : ""}"><td class="cb" data-l=""><input type="checkbox" data-vs="${v.id}" ${V.sel.has(v.id) ? "checked" : ""} aria-label="تحديد ${esc(v.full_name)}"></td>
+      <td class="vn" data-l="الاسم"><b>${esc(v.full_name)}</b>${v.allow_msgs ? "" : ' <span class="pill">ما يريد رسائل</span>'}</td><td class="vi" data-l="العمر">${v.age != null ? `<span class="mob">العمر </span>${v.age}` : ""}</td>
+      <td class="vi" data-l="الموبايل">${v.phone ? `<a href="tel:${esc(v.phone)}" dir="ltr">${esc(v.phone)}</a>` : '<span class="muted">—</span>'}</td>
+      <td class="vi" data-l="القسم">${esc(secName(v.section_id))}${v.doctor_id ? `<div class="muted">${esc(docById(v.doctor_id)?.name || "")}</div>` : ""}</td>
+      <td class="vi vc" data-l="الحالة">${esc(v.condition || "")}</td>${multiDay ? `<td class="vi" data-l="اليوم">${esc(dayLabel(v.visit_date))}</td>` : ""}
+      <td class="vi vm" data-l="آخر رسالة">${v.last_msg_at ? `<span class="mob">آخر رسالة </span>${new Date(v.last_msg_at).toLocaleDateString("ar-IQ-u-nu-latn")}` : '<span class="muted">—</span>'}</td>
+      <td class="ve" data-l=""><button class="btn ghost small" data-ve="${v.id}">تعديل</button></td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="muted">ماكو زيارات${V.range === "today" ? " مسجلة اليوم بعد" : " بهالفترة"}.</p>`;
+  syncSel();
+}
+function editVisit(id) {
+  const v = V.rows.find(x => x.id === id); if (!v) return;
+  const secs = V.secs.filter(s => V.mySecs.includes(s.id) || s.id === v.section_id);
+  $("#editBody").innerHTML = `<h3>تعديل زيارة</h3><form id="veForm">
+    <label>الاسم الثلاثي</label><input name="n" value="${esc(v.full_name)}" maxlength="80" required>
+    <div class="row2"><div><label>العمر</label><input name="a" inputmode="numeric" value="${v.age ?? ""}"></div><div><label>الموبايل</label><input name="p" dir="ltr" value="${esc(v.phone || "")}"></div></div>
+    <div class="row2"><div><label>القسم</label><select name="s">${secs.map(s => `<option value="${s.id}" ${s.id === v.section_id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div><div><label>اليوم</label><input type="date" name="d" value="${v.visit_date}"></div></div>
+    <label>الحالة المرضية</label><input name="c" maxlength="200" value="${esc(v.condition || "")}">
+    <label class="chk0"><input type="checkbox" name="m" ${v.allow_msgs ? "checked" : ""}> يقبل رسائل</label>
+    <div id="veMsg"></div><div class="actions"><button class="btn green">حفظ</button><button type="button" class="btn ghost" id="veDel">حذف</button><button type="button" class="btn ghost" data-close>إلغاء</button></div></form>`;
+  openModal("#editModal");
+  $("#veForm").addEventListener("submit", async e => {
+    e.preventDefault(); const f = e.target;
+    const ph = f.p.value.trim() ? normPhone(f.p.value) : null;
+    if (f.p.value.trim() && !ph) return msg($("#veMsg"), ERR.BAD_PHONE);
+    if (f.n.value.trim().split(/\s+/).length < 3) return msg($("#veMsg"), "اكتب الاسم الثلاثي.");
+    const row = { full_name: f.n.value.trim().replace(/\s+/g, " "), age: f.a.value.trim() ? Math.min(120, +f.a.value.replace(/\D/g, "")) : null, phone: ph, section_id: +f.s.value, visit_date: f.d.value || v.visit_date, condition: f.c.value.trim() || null, allow_msgs: f.m.checked };
+    const { error } = await sb.from("daily_visits").update(row).eq("id", id);
+    if (error) return msg($("#veMsg"), "ما انحفظ: " + error.message);
+    Object.assign(v, row); closeModal($("#editModal")); drawVisits();
+  });
+  $("#veDel").addEventListener("click", async () => {
+    const { error } = await sb.from("daily_visits").delete().eq("id", id);
+    if (error) return msg($("#veMsg"), "ما انحذفت. الموظف يگدر يحذف زيارات اليوم اللي سجلها هو بس.");
+    V.rows = V.rows.filter(x => x.id !== id); V.sel.delete(id); closeModal($("#editModal")); drawVisits();
+  });
+}
+
+/* ----- إرسال الرسائل للمحددين ----- */
+function openSend() {
+  const sel = selVisits();
+  const seen = new Set(), rec = [], skip = { nophone: 0, optout: 0, dup: 0 };
+  sel.forEach(v => { if (!v.phone) skip.nophone++; else if (!v.allow_msgs) skip.optout++; else if (seen.has(v.phone)) skip.dup++; else { seen.add(v.phone); rec.push(v); } });
+  V.queue = rec.map(v => ({ v, done: false }));
+  const cat = V.range === "follow" ? "اطمئنان" : CATS[0];
+  $("#sendBody").innerHTML = `
+    <h3>رسالة لـ ${rec.length} مراجع</h3>
+    ${skip.nophone || skip.optout || skip.dup ? `<div class="msg info">ما راح ترسل لـ: ${[skip.nophone && skip.nophone + " بدون رقم", skip.optout && skip.optout + " ما يريدون رسائل", skip.dup && skip.dup + " رقم مكرر"].filter(Boolean).join("، ")}.</div>` : ""}
+    <div class="seg" id="sCats">${CATS.filter(c => c === "عام" || V.tpls.some(t => t.active && t.category === c)).map(c => `<button type="button" data-c="${c}" class="${c === cat ? "on" : ""}">${c}</button>`).join("")}</div>
+    <div class="tpls" id="sTpls"></div>
+    <label for="sText">نص الرسالة <span class="opt">({الاسم} {الاسم_الكامل} {القسم} {الطبيب} {اليوم} {الرابط})</span></label>
+    <textarea id="sText" rows="6" maxlength="1000"></textarea>
+    <div class="preview"><span class="muted">معاينة لأول مراجع:</span><div id="sPrev"></div></div>
+    ${isAdmin() ? `<button type="button" class="btn ghost small" id="sSaveTpl">حفظ النص كقالب جديد</button>` : ""}
+    <div id="sMsg"></div>
+    <button class="btn green" style="width:100%;margin-top:12px" id="sGo" ${rec.length ? "" : "disabled"}>ابدأ الإرسال</button>
+    <div id="sQueue" class="hidden"></div>`;
+  let curCat = cat, curTpl = null;
+  const drawTpls = () => {
+    $$("#sCats button").forEach(b => b.classList.toggle("on", b.dataset.c === curCat));
+    const ts = V.tpls.filter(t => t.active && t.category === curCat);
+    $("#sTpls").innerHTML = ts.map(t => `<button type="button" data-t="${t.id}" class="${t.id === curTpl ? "on" : ""}">${esc(t.title)}</button>`).join("") || '<span class="muted">اكتب رسالتك بنفسك.</span>';
+  };
+  const prev = () => { $("#sPrev").textContent = rec[0] ? fillMsg($("#sText").value, rec[0]) : ""; };
+  const pick = id => { curTpl = id; const t = V.tpls.find(x => x.id === id); if (t) $("#sText").value = t.body; drawTpls(); prev(); };
+  $("#sCats").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; curCat = b.dataset.c; const first = V.tpls.find(t => t.active && t.category === curCat); first ? pick(first.id) : (curTpl = null, $("#sText").value = "", drawTpls(), prev()); });
+  $("#sTpls").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) pick(+b.dataset.t); });
+  $("#sText").addEventListener("input", prev);
+  const first = V.tpls.find(t => t.active && t.category === cat); first ? pick(first.id) : drawTpls();
+  $("#sSaveTpl")?.addEventListener("click", async () => {
+    const body = $("#sText").value.trim(); if (!body) return;
+    const title = (body.split(/[.،\n]/)[0] || "قالب").slice(0, 40);
+    const { data, error } = await sb.from("msg_templates").insert({ category: curCat, title, body, sort: 99 }).select().single();
+    if (error) return msg($("#sMsg"), "ما انحفظ القالب.");
+    V.tpls.push(data); curTpl = data.id; drawTpls(); msg($("#sMsg"), "انحفظ القالب.", "ok");
+  });
+  $("#sGo").addEventListener("click", () => {
+    const body = $("#sText").value.trim(); if (!body) return msg($("#sMsg"), "اكتب نص الرسالة.");
+    if (/\[[^\]]+\]/.test(body)) return msg($("#sMsg"), "بالنص أكو فراغ بين قوسين [ ] لازم تملاه قبل الإرسال.");
+    $("#sGo").classList.add("hidden");
+    drawQueue(body, curCat, curTpl);
+  });
+  openModal("#sendModal");
+}
+function drawQueue(body, cat, tplId) {
+  const box = $("#sQueue"); box.classList.remove("hidden");
+  const render = () => {
+    const left = V.queue.filter(x => !x.done).length;
+    box.innerHTML = `<div class="qhead"><b>${V.queue.length - left} من ${V.queue.length} انفتحت</b>${left ? `<button class="btn wa-solid" id="qNext">افتح التالي بالواتساب</button>` : '<span class="pill done">خلصت القائمة ✓</span>'}</div>
+      <p class="muted">كل ضغطة تفتح محادثة المراجع والرسالة مكتوبة، تدوس إرسال بالواتساب وترجع هنا للي بعده.</p>
+      <ol class="queue">${V.queue.map((x, i) => `<li class="${x.done ? "done" : ""}"><span>${esc(x.v.full_name)} <small dir="ltr">${esc(x.v.phone)}</small></span><a class="btn ${x.done ? "ghost" : "green"} small" data-q="${i}" href="https://wa.me/${waNum(x.v.phone)}?text=${encodeURIComponent(fillMsg(body, x.v))}" target="_blank" rel="noopener">${x.done ? "انفتحت ✓" : "إرسال"}</a></li>`).join("")}</ol>`;
+    $("#qNext")?.addEventListener("click", () => { const i = V.queue.findIndex(x => !x.done); if (i >= 0) { const a = box.querySelector(`[data-q="${i}"]`); window.open(a.href, "_blank"); mark(i); } });
+  };
+  const mark = async i => {
+    const x = V.queue[i]; if (x.done) return; x.done = true; render();
+    const now = new Date().toISOString();
+    await sb.from("visit_messages").insert({ visit_id: x.v.id, phone: x.v.phone, template_id: tplId, category: cat, body: fillMsg(body, x.v) });
+    await sb.from("daily_visits").update({ last_msg_at: now }).eq("id", x.v.id); x.v.last_msg_at = now;
+  };
+  box.onclick = e => { const a = e.target.closest("[data-q]"); if (a) mark(+a.dataset.q); };
+  render();
+}
+
+/* ----- قوالب الرسائل (الإدارة) ----- */
+async function drawTplAdmin() {
+  if (!V.secs.length) await loadVisitBase();
+  const el = $("#tplAdmin"); if (!el) return;
+  el.innerHTML = `${V.tpls.map(t => `<div class="tplrow ${t.active ? "" : "off"}"><div><span class="pill">${esc(t.category)}</span> <b>${esc(t.title)}</b><p class="muted">${esc(t.body)}</p></div><button class="btn ghost small" data-te="${t.id}">تعديل</button></div>`).join("")}<button class="btn green small" data-te="0">+ قالب جديد</button>`;
+  el.onclick = e => { const b = e.target.closest("[data-te]"); if (b) editTpl(+b.dataset.te); };
+}
+function editTpl(id) {
+  const t = V.tpls.find(x => x.id === id) || { category: "اطمئنان", title: "", body: "", active: true, sort: 99 };
+  $("#editBody").innerHTML = `<h3>${id ? "تعديل قالب" : "قالب جديد"}</h3><form id="tf">
+    <div class="row2"><div><label>النوع</label><select name="c">${CATS.map(c => `<option ${c === t.category ? "selected" : ""}>${c}</option>`).join("")}</select></div><div><label>العنوان</label><input name="t" maxlength="40" value="${esc(t.title)}" required></div></div>
+    <label>النص <span class="opt">({الاسم} {الاسم_الكامل} {القسم} {الطبيب} {اليوم} {الرابط}، والفراغات بين [ ] تنملى وقت الإرسال)</span></label><textarea name="b" rows="6" maxlength="1000" required>${esc(t.body)}</textarea>
+    <label class="chk0"><input type="checkbox" name="a" ${t.active ? "checked" : ""}> ظاهر للموظفين</label>
+    <div id="tm"></div><div class="actions"><button class="btn green">حفظ</button>${id ? '<button type="button" class="btn ghost" id="tDel">حذف</button>' : ""}<button type="button" class="btn ghost" data-close>إلغاء</button></div></form>`;
+  openModal("#editModal");
+  $("#tf").addEventListener("submit", async e => {
+    e.preventDefault(); const f = e.target, row = { category: f.c.value, title: f.t.value.trim(), body: f.b.value.trim(), active: f.a.checked };
+    const r = id ? await sb.from("msg_templates").update(row).eq("id", id).select().single() : await sb.from("msg_templates").insert({ ...row, sort: 99 }).select().single();
+    if (r.error) return msg($("#tm"), "ما انحفظ.");
+    V.tpls = id ? V.tpls.map(x => x.id === id ? r.data : x) : [...V.tpls, r.data];
+    closeModal($("#editModal")); drawTplAdmin();
+  });
+  $("#tDel")?.addEventListener("click", async () => { const { error } = await sb.from("msg_templates").delete().eq("id", id); if (error) return msg($("#tm"), "ما انحذف."); V.tpls = V.tpls.filter(x => x.id !== id); closeModal($("#editModal")); drawTplAdmin(); });
+}
+
 /* ----- الإعدادات ----- */
 const SECTIONS = [["services", "الخدمات"], ["prices", "الأسعار"], ["about", "عن المجمع والدوام"], ["tips", "النصائح الصحية"], ["gallery", "الصور"], ["contact", "التواصل"]];
 const tg = (name, title, hint, on) => `<label class="tg"><span><b>${title}</b>${hint ? `<small>${hint}</small>` : ""}</span><input type="checkbox" name="${name}" ${on ? "checked" : ""}></label>`;
@@ -709,6 +1021,12 @@ function tabSettings() {
       <textarea name="wa_template" rows="7" maxlength="900">${esc(s.wa_template || WA_DEFAULT)}</textarea>
       <label>سطر أسفل الوصل <span class="opt">(فارغ = العنوان)</span></label><input name="ticket_note" maxlength="120" value="${esc(s.ticket_note || "")}">
     </div>
+    <div class="card"><h3>زيارات اليوم والرسائل</h3>
+      ${tg("visits_phone_required", "رقم الموبايل إجباري بالزيارة", "", s.visits_phone_required !== false)}
+      ${tg("visits_age_required", "العمر إجباري بالزيارة", "", s.visits_age_required !== false)}
+      ${tg("visits_staff_send", "الموظفين يگدرون يرسلون رسائل", "إذا تطفيه، الإرسال للإدارة بس.", s.visits_staff_send !== false)}
+      <label>رسالة الاطمئنان بعد كم يوم من الزيارة</label><input name="visits_followup_days" inputmode="numeric" value="${s.visits_followup_days ?? 3}">
+    </div>
     <div class="card"><h3>أقسام الموقع</h3>
       ${SECTIONS.map(([k, t]) => tg("sec_" + k, t, "", site[k] !== false)).join("")}
       ${tg("show_lab_prices", "أسعار تحاليل المختبر", "تظهر بقسم الأسعار حسب التصنيف.", s.show_lab_prices)}
@@ -719,6 +1037,7 @@ function tabSettings() {
     <div class="card"><h3>أرقام المراجعين</h3><p class="muted">نزّل أرقام اللي حجزوا كملف جهات اتصال (Google Contacts) باسم «مراجع - الرقم».</p>
       <div class="row2"><div><label>من</label><input type="date" id="exFrom" value="${addDays(S.today, -30)}"></div><div><label>إلى</label><input type="date" id="exTo" value="${S.today}"></div></div>
       <div id="exMsg"></div><button class="btn blue" style="margin-top:12px" id="exBtn">تنزيل الأرقام CSV</button></div>
+    <div class="card" style="grid-column:1/-1"><h3>قوالب الرسائل الجاهزة</h3><p class="muted">تظهر للموظفين وقت إرسال رسالة للمراجعين. الأسماء تنملى تلقائياً.</p><div id="tplAdmin"></div></div>
     <div class="card"><h3>الروابط</h3><p class="muted">صفحة الحجز للناس:<br><span dir="ltr">${esc(location.origin + location.pathname)}</span><br><br>دخول الموظفين:<br><span dir="ltr">${esc(location.origin + location.pathname)}#staff</span></p></div>
   </div>`;
   $("#cfForm").addEventListener("submit", async e => {
@@ -728,7 +1047,8 @@ function tabSettings() {
     const row = { booking_open: f.open.checked, days_ahead: Math.min(60, Math.max(0, +f.days.value || 0)), cutoff_weekday: f.cw.value, cutoff_friday: f.cf.value, notice: f.notice.value.trim() || null, reserved_slots: Math.min(20, Math.max(0, +f.rs.value || 0)),
       phone_required: f.phone_required.checked, age_required: f.age_required.checked, block_duplicate: f.block_duplicate.checked, staff_multi: f.staff_multi.checked,
       wa_staff: f.wa_staff.checked, wa_auto: f.wa_auto.checked, wa_public: f.wa_public.checked, wa_template: tpl && tpl !== WA_DEFAULT ? tpl : null, ticket_note: f.ticket_note.value.trim() || null,
-      show_lab_prices: f.show_lab_prices.checked, site };
+      show_lab_prices: f.show_lab_prices.checked, site,
+      visits_phone_required: f.visits_phone_required.checked, visits_age_required: f.visits_age_required.checked, visits_staff_send: f.visits_staff_send.checked, visits_followup_days: Math.min(60, Math.max(1, +f.visits_followup_days.value || 3)) };
     const { error } = await sb.from("clinic_settings").update(row).eq("id", 1);
     if (error) return msg($("#cfMsg"), "ما انحفظ: " + error.message);
     Object.assign(S.settings, row); msg($("#cfMsg"), "انحفظت الإعدادات.", "ok");
